@@ -6,6 +6,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
+import de.hagi089.obelix.bluetooth.TechnikLiveController
 import de.hagi089.obelix.core.network.ConnectivityNetworkMonitor
 import de.hagi089.obelix.core.network.NetworkMonitor
 import de.hagi089.obelix.data.auth.AuthRepository
@@ -123,6 +124,9 @@ class AppContainer(context: Context) {
     val technikLocalStore: TechnikLocalStore by lazy { TechnikLocalStore(KeystoreSecretBox(), SharedPrefsTextStore(appContext)) }
 
     val technikConfigSync: TechnikConfigSync by lazy { TechnikConfigSync(technikRepository, technikLocalStore) }
+
+    /** Version 31 (Technik, Thread 3): Scan und GATT-Verbindungen, nur solange der Technik-Bereich offen ist. */
+    val technikLiveController: TechnikLiveController by lazy { TechnikLiveController(appContext, technikLocalStore) }
 
     /** Übergabe von Code und Name zwischen Registrierungsformular und Codebildschirm. */
     val registrationHandoff = RegistrationHandoff()

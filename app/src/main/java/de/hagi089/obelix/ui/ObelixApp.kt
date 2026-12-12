@@ -56,6 +56,8 @@ import de.hagi089.obelix.ui.navigation.ReceiptRoute
 import de.hagi089.obelix.ui.navigation.CampsiteFormRoute
 import de.hagi089.obelix.ui.navigation.RepairFormRoute
 import de.hagi089.obelix.ui.navigation.SettingsRoute
+import de.hagi089.obelix.ui.navigation.TechnikDetailRoute
+import de.hagi089.obelix.ui.navigation.TechnikNearbyRoute
 import de.hagi089.obelix.ui.navigation.TopLevelDestination
 import de.hagi089.obelix.ui.navigation.navigateToTopLevel
 import de.hagi089.obelix.ui.onboarding.AccessCodeScreen
@@ -132,6 +134,7 @@ fun ObelixApp(container: AppContainer, openArea: ChangeArea? = null, onAreaOpene
                 }
                 ObelixMainScaffold(
                     user = current.user,
+                    isAdmin = profile.profile.isAdmin,
                     container = container,
                     isOnline = isOnline,
                     onSignOut = sessionViewModel::signOut,
@@ -154,6 +157,7 @@ private fun LoadingScreen() {
 @Composable
 private fun ObelixMainScaffold(
     user: AuthUser,
+    isAdmin: Boolean,
     container: AppContainer,
     isOnline: Boolean,
     onSignOut: () -> Unit,
@@ -164,7 +168,7 @@ private fun ObelixMainScaffold(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val currentTopLevel = TopLevelDestination.entries.firstOrNull { currentDestination.isIn(it) }
-    // Alles außer den sechs Hauptbereichen (Einstellungen, Buchungs- und Kalenderformular, geplante Ausgaben, Import) ist ein Unterbildschirm mit Zurück-Pfeil.
+    // Alles außer den Hauptbereichen (Einstellungen, Buchungs- und Kalenderformular, geplante Ausgaben, Import) ist ein Unterbildschirm mit Zurück-Pfeil.
     val isSubScreen = currentDestination != null && currentTopLevel == null
 
     NavigationSuiteScaffold(
@@ -196,6 +200,8 @@ private fun ObelixMainScaffold(
                             currentDestination?.hasRoute(ImportRoute::class) == true -> R.string.import_title
                             currentDestination?.hasRoute(PlannedListRoute::class) == true -> R.string.planned_title
                             currentDestination?.hasRoute(PlannedFormRoute::class) == true -> R.string.planned_form_title
+                            currentDestination?.hasRoute(TechnikDetailRoute::class) == true -> R.string.nav_technik
+                            currentDestination?.hasRoute(TechnikNearbyRoute::class) == true -> R.string.nearby_title
                             currentTopLevel != null -> currentTopLevel.labelRes
                             else -> R.string.app_name
                         }
@@ -238,6 +244,7 @@ private fun ObelixMainScaffold(
                     onSignOut = onSignOut,
                     openArea = openArea,
                     onAreaOpened = onAreaOpened,
+                    isAdmin = isAdmin,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

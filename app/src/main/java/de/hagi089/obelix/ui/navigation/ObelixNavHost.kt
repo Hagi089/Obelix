@@ -55,6 +55,10 @@ import de.hagi089.obelix.ui.settings.CategoriesViewModel
 import de.hagi089.obelix.ui.settings.BackupViewModel
 import de.hagi089.obelix.ui.settings.SettingsViewModel
 import de.hagi089.obelix.ui.settings.TechnikViewModel
+import de.hagi089.obelix.ui.technik.TechnikDetailScreen
+import de.hagi089.obelix.ui.technik.TechnikLiveViewModel
+import de.hagi089.obelix.ui.technik.TechnikNearbyScreen
+import de.hagi089.obelix.ui.technik.TechnikScreen
 
 @Composable
 fun ObelixNavHost(
@@ -65,6 +69,7 @@ fun ObelixNavHost(
     modifier: Modifier = Modifier,
     openArea: ChangeArea? = null,
     onAreaOpened: () -> Unit = {},
+    isAdmin: Boolean = false,
 ) {
     NavHost(
         navController = navController,
@@ -119,6 +124,37 @@ fun ObelixNavHost(
                 },
             )
             CalendarFormScreen(viewModel = calendarFormViewModel, onFinished = { navController.navigateUp() })
+        }
+        composable<TechnikRoute> {
+            val liveViewModel: TechnikLiveViewModel = viewModel(
+                factory = viewModelFactory { initializer { TechnikLiveViewModel(container.technikLiveController) } },
+            )
+            TechnikScreen(
+                viewModel = liveViewModel,
+                isAdmin = isAdmin,
+                onOpen = { id -> navController.navigate(TechnikDetailRoute(id)) },
+                onAdd = { navController.navigate(TechnikNearbyRoute) },
+            )
+        }
+        composable<TechnikDetailRoute> { entry ->
+            val route = entry.toRoute<TechnikDetailRoute>()
+            val liveViewModel: TechnikLiveViewModel = viewModel(
+                factory = viewModelFactory { initializer { TechnikLiveViewModel(container.technikLiveController) } },
+            )
+            TechnikDetailScreen(viewModel = liveViewModel, deviceId = route.deviceId)
+        }
+        composable<TechnikNearbyRoute> {
+            val liveViewModel: TechnikLiveViewModel = viewModel(
+                factory = viewModelFactory { initializer { TechnikLiveViewModel(container.technikLiveController) } },
+            )
+            val technikViewModel: TechnikViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        TechnikViewModel(container.technikRepository, container.technikLocalStore, container.technikConfigSync, user.uid)
+                    }
+                },
+            )
+            TechnikNearbyScreen(live = liveViewModel, settings = technikViewModel, isAdmin = isAdmin)
         }
         composable<FinanceRoute> {
             val financeViewModel: FinanceViewModel = viewModel(

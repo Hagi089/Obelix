@@ -9,6 +9,16 @@
     <!-- Phase 9: Standort nur auf Knopfdruck und im Vordergrund. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Version 31 (Technik): Bluetooth Low Energy nur im Vordergrund, solange der Technik-Bereich offen ist.
+         Android 12+: „Geräte in der Nähe“ (Scan ohne Standortbezug, Verbinden). Android 11 und älter: alte Rechte plus Standort (oben). -->
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Die Kartenbibliothek (osmdroid) deklariert Speicherrechte, die wir nicht brauchen (Kachel-Cache liegt im App-Cache). -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />

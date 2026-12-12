@@ -5,6 +5,7 @@
     <!-- Hauptbereiche -->
     <string name="nav_dashboard">Dashboard</string>
     <string name="nav_calendar">Kalender</string>
+    <string name="nav_technik">Technik</string>
     <string name="nav_finance">Finanzen</string>
     <string name="nav_tasks">Aufgaben</string>
     <string name="nav_campsites">Stellplätze</string>
@@ -546,4 +547,60 @@
     <string name="technik_msg_file_loaded_server">%1$d Geräte aus der Datei gespeichert. Beim nächsten Abgleich gilt wieder die Konfiguration des Servers.</string>
     <string name="technik_msg_wrong_password">Falsches Passwort oder die Datei wurde verändert.</string>
     <string name="technik_msg_invalid_file">Das ist keine gültige OBELIX-Technikdatei.</string>
+    <!-- Version 31: Technik-Bereich (Live-Werte) -->
+    <string name="live_count">%1$d Geräte · %2$s</string>
+    <string name="live_scanning">Bluetooth aktiv</string>
+    <string name="live_not_scanning">Bluetooth nicht aktiv</string>
+    <string name="live_empty_admin">Noch keine Geräte eingerichtet. Tippe auf „+“, um Geräte in der Nähe zu suchen, oder importiere die Datei vom Victron-Monitor unter Einstellungen → Technik.</string>
+    <string name="live_empty_member">Noch keine Geräte eingerichtet. Der Admin richtet sie für alle ein; danach erscheinen sie hier automatisch.</string>
+    <string name="live_age">vor %1$d s</string>
+    <string name="live_age_min">vor %1$d min</string>
+    <string name="live_no_data">noch keine Messdaten</string>
+    <string name="live_rssi">%1$d dBm</string>
+    <string name="live_address">MAC-Adresse: %1$s</string>
+    <string name="live_info">Hinweis: %1$s</string>
+    <string name="live_cells">Zellen</string>
+    <string name="live_cell">Zelle %1$d</string>
+    <string name="live_cells_ok">in Ordnung</string>
+    <string name="live_cells_low">zu niedrig</string>
+    <string name="live_cell_delta">Zell-Delta</string>
+    <string name="live_values">Alle Werte</string>
+    <string name="live_rules_battery" formatted="false">„Rest nutzbar“ = 50 % minus verbrauchte Prozent (AGM). Bis 30 % gelb, bis 15 % rot. Restlaufzeit aus dem über etwa eine Minute geglätteten Entladestrom.</string>
+    <string name="live_rules_lithium" formatted="false">Ladezustand bis 30 % gelb, bis 15 % rot. Zell-Wächter: unter Last unter 3,0 V rot, in Ruhe (mindestens 5 min unter 0,5 A) unter 3,2 V rot.</string>
+    <string name="live_rules_solar">„Ertrag heute“ kommt vom Regler und setzt sich nachts zurück.</string>
+    <string name="live_rules_socket">„Gesamt“ ist die Summe des 12-Monats-Verlaufs des Steckers, mindestens aber „Heute“. Die App liest nur und schaltet nie.</string>
+    <string name="live_device_missing">Dieses Gerät ist nicht mehr eingerichtet.</string>
+    <string name="live_state_searching">Suche läuft …</string>
+    <string name="live_state_not_in_range">Nicht in Reichweite. Werte gibt es nur in Bluetooth-Reichweite des Wohnmobils.</string>
+    <string name="live_state_waiting">Warte auf die erste Meldung des Geräts …</string>
+    <string name="live_state_stale">Keine neuen Werte – angezeigt werden die letzten.</string>
+    <string name="live_state_key_missing">Für dieses Gerät fehlt der Schlüssel. Der Admin trägt ihn unter Einstellungen → Technik ein.</string>
+    <string name="live_state_key_mismatch">Der Schlüssel passt nicht zu diesem Gerät. Er muss mit %1$s beginnen (Einstellungen → Technik, nur Admin).</string>
+    <string name="live_state_unsupported">Gerätetyp 0x%1$s wird noch nicht ausgewertet.</string>
+    <string name="live_state_connecting">Verbinde …</string>
+    <string name="live_state_no_answer_bms">Verbunden, aber keine Antwort vom Akku. Ist die LANGZEIT-App oder der iPad-Monitor noch verbunden? Dann dort trennen.</string>
+    <string name="live_state_failed_bms">Keine Verbindung zum Akku. Verbindung belegt (LANGZEIT-App oder iPad-Monitor) oder nicht in Reichweite. Die App versucht es automatisch weiter.</string>
+    <string name="live_state_failed_sem">Keine Verbindung zum Stecker. Verbindung belegt (Voltcraft-App oder iPad-Monitor) oder nicht in Reichweite. Die App versucht es automatisch weiter.</string>
+    <string name="live_state_pin_missing">Für den Stecker ist keine PIN hinterlegt. Der Admin trägt sie unter Einstellungen → Technik ein.</string>
+    <string name="live_state_pin_rejected">Die PIN wurde vom Stecker abgelehnt. Der Admin korrigiert sie unter Einstellungen → Technik.</string>
+    <string name="live_bt_no_adapter">Dieses Gerät hat kein Bluetooth Low Energy.</string>
+    <string name="live_bt_no_permission">Für die Strom-Geräte braucht OBELIX die Berechtigung „Geräte in der Nähe“ (Bluetooth). Gesucht wird nur, solange der Bereich Technik offen ist.</string>
+    <string name="live_bt_no_permission_old">Für die Strom-Geräte braucht OBELIX auf diesem Android die Standortberechtigung (Android verlangt sie für Bluetooth). Gesucht wird nur, solange der Bereich Technik offen ist.</string>
+    <string name="live_bt_allow">Erlauben</string>
+    <string name="live_bt_app_settings">App-Einstellungen öffnen</string>
+    <string name="live_bt_off">Bluetooth ist ausgeschaltet.</string>
+    <string name="live_bt_turn_on">Bluetooth einschalten</string>
+    <string name="live_location_off">Auf diesem Android findet Bluetooth nur Geräte, wenn der Standort eingeschaltet ist.</string>
+    <string name="live_location_turn_on">Standort einschalten</string>
+    <string name="live_scan_failed">Die Bluetooth-Suche ist fehlgeschlagen (Fehler %1$d). Die App versucht es in Kürze erneut.</string>
+    <string name="live_retry">Erneut versuchen</string>
+    <string name="nearby_title">Gerät hinzufügen</string>
+    <string name="nearby_intro">Suche in der Nähe: Hier erscheinen alle Bluetooth-Geräte in Reichweite, das stärkste Signal zuerst. Tippe bei einem Strom-Gerät auf „Hinzufügen“. Bei einem schon eingerichteten Gerät kannst du die MAC-Adresse übernehmen – dann wird es auch ohne Namen in der Funkmeldung erkannt.</string>
+    <string name="nearby_empty">Noch keine Geräte gefunden. Bleib in der Nähe des Wohnmobils; Akku und Stecker sind nur sichtbar, wenn keine andere App mit ihnen verbunden ist.</string>
+    <string name="nearby_no_name">(ohne Namen)</string>
+    <string name="nearby_add">Hinzufügen</string>
+    <string name="nearby_take_mac">MAC übernehmen</string>
+    <string name="nearby_configured">Eingerichtet als „%1$s“</string>
+    <string name="nearby_unknown_kind">Geräteart unbekannt</string>
+    <string name="nearby_admin_only">Geräte richtet nur der Admin ein.</string>
 </resources>

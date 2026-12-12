@@ -2,6 +2,7 @@ package de.hagi089.obelix.ui.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Dashboard
@@ -15,6 +16,7 @@ import kotlinx.serialization.Serializable
 // Typsichere Routen (Navigation Compose)
 @Serializable data object DashboardRoute
 @Serializable data object CalendarRoute
+@Serializable data object TechnikRoute
 @Serializable data object FinanceRoute
 @Serializable data object TasksRoute
 @Serializable data object CampsitesRoute
@@ -47,10 +49,19 @@ import kotlinx.serialization.Serializable
 /** Anzeige eines Belegs (aus dem Buchungsformular). Die Angaben der Datei stehen in der Route. */
 @Serializable data class ReceiptRoute(val fileId: String, val name: String, val contentType: String, val sizeBytes: Long)
 
+/** Detailansicht eines Technik-Geräts (Version 31). */
+@Serializable data class TechnikDetailRoute(val deviceId: String)
+
+/** „Gerät hinzufügen – Suche in der Nähe“ (Version 31, nur ADMIN legt an). */
+@Serializable data object TechnikNearbyRoute
+
 /** Einmaliger Excel-Import (nur ADMIN, aus den Einstellungen). */
 @Serializable data object ImportRoute
 
-/** Die sechs Hauptbereiche der Navigationsleiste (Entscheidung vom 30.09.2026). */
+/**
+ * Die Hauptbereiche der Navigationsleiste (Entscheidung vom 30.09.2026). Version 31: „Technik“ nach dem Kalender
+ * (Reihenfolge wie Entwurf A); die Leiste mit „Mehr“ folgt in Thread 4 (Version 32).
+ */
 enum class TopLevelDestination(
     val route: Any,
     val icon: ImageVector,
@@ -58,6 +69,7 @@ enum class TopLevelDestination(
 ) {
     DASHBOARD(DashboardRoute, Icons.Filled.Dashboard, R.string.nav_dashboard),
     CALENDAR(CalendarRoute, Icons.Filled.CalendarMonth, R.string.nav_calendar),
+    TECHNIK(TechnikRoute, Icons.Filled.Bolt, R.string.nav_technik),
     FINANCE(FinanceRoute, Icons.Filled.Euro, R.string.nav_finance),
     TASKS(TasksRoute, Icons.Filled.Build, R.string.nav_tasks),
     CAMPSITES(CampsitesRoute, Icons.Filled.Place, R.string.nav_campsites),

@@ -254,14 +254,14 @@ private fun DeviceRow(device: TechnikDevice, isAdmin: Boolean, enabled: Boolean,
 }
 
 @StringRes
-private fun kindLabel(kind: DeviceKind): Int = when (kind) {
+internal fun kindLabel(kind: DeviceKind): Int = when (kind) {
     DeviceKind.VICTRON -> R.string.technik_kind_victron
     DeviceKind.BMS -> R.string.technik_kind_bms
     DeviceKind.SEM -> R.string.technik_kind_sem
 }
 
 @Composable
-private fun DeviceDialog(
+internal fun DeviceDialog(
     initial: TechnikDevice,
     isNew: Boolean,
     validate: (TechnikDevice) -> Set<DeviceProblem>,
@@ -390,7 +390,7 @@ private fun PasswordDialog(
 }
 
 @Composable
-private fun MessageText(message: TechnikMessage) {
+internal fun MessageText(message: TechnikMessage) {
     val isError = when (message) {
         TechnikMessage.Synced, TechnikMessage.NothingOnServer, TechnikMessage.DeviceSaved, TechnikMessage.DeviceDeleted,
         is TechnikMessage.FileCreated, is TechnikMessage.FileLoaded, is TechnikMessage.Imported,
