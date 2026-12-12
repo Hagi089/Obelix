@@ -55,6 +55,27 @@ enum class LiveStatus {
 /** Farbe und Symbol einer Kachel wie im Monitor (`tileKind`): batt, lith, solar, plug, sock, dev. */
 enum class TileKind { BATTERY, LITHIUM, SOLAR, CHARGER, SOCKET, DEVICE }
 
+/**
+ * Version 34 (Gerätefund): Art eines Victron-Geräts, **bevor** eine entschlüsselte Meldung den Typ liefert (z. B. nicht
+ * in Reichweite). Bis Version 33 zeigte die Kachel dann das allgemeine Geräte-Symbol. Geschätzt wird nur aus Kachelname
+ * und Bluetooth-Name; sobald Daten kommen, gilt der echte Typ. Ohne Treffer bleibt es beim allgemeinen Symbol.
+ */
+object TileKindGuess {
+    private val CHARGER = listOf("ladeger", "charger", "ipc", "orion", "blue smart", "bluesmart", "phoenix smart")
+    private val SOLAR = listOf("solar", "mppt")
+    private val BATTERY = listOf("shunt", "bmv", "agm", "batter", "akku", "lifepo", "gel")
+
+    fun fromNames(label: String, bleName: String): TileKind {
+        val text = "$label $bleName".lowercase()
+        return when {
+            CHARGER.any { it in text } -> TileKind.CHARGER
+            SOLAR.any { it in text } -> TileKind.SOLAR
+            BATTERY.any { it in text } -> TileKind.BATTERY
+            else -> TileKind.DEVICE
+        }
+    }
+}
+
 /** Ansicht eines eingerichteten Geräts. Enthält **keine** Schlüssel und keine PIN. */
 data class DeviceLive(
     val id: String,

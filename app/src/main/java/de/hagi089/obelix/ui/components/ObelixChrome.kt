@@ -53,7 +53,7 @@ import de.hagi089.obelix.ui.theme.ObelixTheme
 
 /*
  * Kopf und Leiste nach dem Mockup des Benutzers (Version 33).
- * Kopf: dunkelblau (#09243b → #123d61), Marke mit Zelt in Gelb #ffd54b, Profilkreis 40 dp mit 3 dp gelbem Rand
+ * Kopf: dunkelblau (#09243b → #123d61), Marke mit Alkoven-Wohnmobil in Gelb #ffd54b (bis Version 33 Zelt), Profilkreis 40 dp mit 3 dp gelbem Rand
  * (Grund #c9d9e6, Buchstabe #15304a) – Antippen öffnet die Einstellungen.
  * Leiste: Verlauf #071d30 → #123c5d, oben runde Ecken (16 dp Handy, 22 dp ab 850 dp), aktiver Eintrag gelb mit
  * hellgelbem Grund (rgba(255,213,75,.12)), Ecken 15 und 3 dp Strich unten. Beschriftung 11/12/13 sp statt 9 px im
@@ -109,7 +109,7 @@ fun ObelixTopBar(
 @Composable
 private fun Brand(modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(ObelixIcons.Tent, contentDescription = null, tint = ObelixTheme.extra.yellow, modifier = Modifier.size(27.dp))
+        Icon(ObelixIcons.Motorhome, contentDescription = null, tint = ObelixTheme.extra.yellow, modifier = Modifier.size(32.dp))
         Text(
             text = stringResource(R.string.app_name),
             color = Color.White,

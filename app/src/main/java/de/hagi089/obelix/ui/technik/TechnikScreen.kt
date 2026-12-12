@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +63,7 @@ fun TechnikScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onVisible() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onHidden() }
 
+    val perRow = if (LocalConfiguration.current.screenWidthDp >= 600) 2 else 1
     val big = state.devices.filter { it.tileKind in BIG_KINDS }
     val rows = state.devices.filterNot { it.tileKind in BIG_KINDS }
 
@@ -101,12 +103,14 @@ fun TechnikScreen(
                 )
             }
         }
-        items(big.chunked(2), key = { pair -> pair.joinToString { it.id } }) { pair ->
+        // Version 34 (Gerätefund): am Handy jede Akku-Kachel über die ganze Breite wie die übrigen Geräte
+        // (vorher zu zweit, eine einzelne Kachel stand halb breit mit gekürztem Namen); ab 600 dp weiter zu zweit.
+        items(big.chunked(perRow), key = { pair -> pair.joinToString { it.id } }) { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { device ->
                     BigTile(device, state.nowMs, onClick = { onOpen(device.id) }, modifier = Modifier.weight(1f))
                 }
-                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                repeat(perRow - pair.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
         items(rows, key = { it.id }) { device ->
@@ -127,20 +131,28 @@ private fun BigTile(device: DeviceLive, nowMs: Long, onClick: () -> Unit, modifi
     Card(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         border = tileBorder(device),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KindIcon(device.tileKind)
-                Text(
-                    text = device.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Version 34: Kopf wie bei den übrigen Geräten (Symbol 36 dp, Name, darunter Alter der Werte).
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                KindIcon(device.tileKind, size = 36)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = device.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = ageText(device, nowMs),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             val readout = device.readout
             if (readout == null) {
@@ -171,7 +183,6 @@ private fun BigTile(device: DeviceLive, nowMs: Long, onClick: () -> Unit, modifi
             }
             if (device.status != LiveStatus.LIVE) StatusLine(device)
             AlarmLine(device)
-            Text(text = ageText(device, nowMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

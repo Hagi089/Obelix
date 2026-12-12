@@ -206,7 +206,8 @@ class TechnikEngine(
                 VictronDecoder.TYPE_SOLAR -> TileKind.SOLAR
                 VictronDecoder.TYPE_BATTERY -> TileKind.BATTERY
                 VictronDecoder.TYPE_CHARGER -> TileKind.CHARGER
-                else -> TileKind.DEVICE
+                // Version 34: ohne entschlüsselte Meldung aus dem Namen schätzen (statt immer „Gerät“).
+                else -> TileKindGuess.fromNames(d.label, d.bleName)
             },
             readout = state?.readout,
             lastDataMs = data,

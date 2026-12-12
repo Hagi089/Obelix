@@ -36,14 +36,18 @@ object ObelixIcons {
         const val CAMPSITES = "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4"
         const val CHEVRON = "M9 5l7 7-7 7"
 
-        /** Version 33 (Mockup): Uhr für die Karte „Heute“, Zelt als Markenzeichen im Kopf, Wagen für geplante Ausgaben. */
+        /**
+         * Version 33 (Mockup): Uhr für die Karte „Heute“, Wagen für geplante Ausgaben.
+         * Version 34: Markenzeichen im Kopf = Umriss eines Alkoven-Wohnmobils (Wunsch des Benutzers, statt Zelt):
+         * Aufbau mit Überhang über dem Fahrerhaus, Frontscheibe schräg, Fenster, Tür, zwei Räder.
+         */
         const val CLOCK = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2"
-        const val TENT = "M2 20h20M4 20L12 5l8 15M12 5V3M10 20l2-5 2 5"
+        const val MOTORHOME = "M4 17H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h17a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-3l3 4h1a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-2M8 17h7M6 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4M5 8h4v3H5zM12 9v5"
         const val CART = "M3 4h2l2.4 11h10.2L20 8H6.2M9 20h.01M17 20h.01"
 
         val ALL = listOf(
             BATTERY, SOLAR, CHARGER, SOCKET, DEVICE, TECHNIK, START, CALENDAR, FINANCE, MORE, SETTINGS, DOCUMENTS, TASKS,
-            CAMPSITES, CHEVRON, CLOCK, TENT, CART,
+            CAMPSITES, CHEVRON, CLOCK, MOTORHOME, CART,
         )
     }
 
@@ -63,7 +67,7 @@ object ObelixIcons {
     val Campsites: ImageVector by lazy { stroke("Campsites", Paths.CAMPSITES) }
     val Chevron: ImageVector by lazy { stroke("Chevron", Paths.CHEVRON, autoMirror = true) }
     val Clock: ImageVector by lazy { stroke("Clock", Paths.CLOCK) }
-    val Tent: ImageVector by lazy { stroke("Tent", Paths.TENT) }
+    val Motorhome: ImageVector by lazy { stroke("Motorhome", Paths.MOTORHOME) }
     val Cart: ImageVector by lazy { stroke("Cart", Paths.CART) }
 
     /** Baut ein Strichsymbol 24×24 aus einem SVG-Pfad. */
