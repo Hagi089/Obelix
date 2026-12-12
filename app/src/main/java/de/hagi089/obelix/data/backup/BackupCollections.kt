@@ -12,6 +12,8 @@ import de.hagi089.obelix.data.repairs.REPAIRS_COLLECTION
  *
  * Bewusst **nicht** enthalten:
  * - `config/access`: der Zugangscode ist ein Geheimnis und lässt sich jederzeit erneuern.
+ * - `technik/config` (Version 30): Victron-Schlüssel und Stecker-PIN sind Geheimnisse; das ZIP liegt oft in Downloads
+ *   oder Drive. Gesichert wird die Gerätekonfiguration über die verschlüsselte Datei (Einstellungen → Technik).
  * - `files`: Dateien stehen nicht in einer eigenen Liste (die Regeln verbieten das Auflisten), sondern werden über
  *   die Verweise in Buchungen, Stellplätzen und Dokumenten gesichert (siehe [BackupFiles]).
  *

@@ -58,6 +58,7 @@ import de.hagi089.obelix.ui.settings.BackupViewModel
 import de.hagi089.obelix.ui.settings.CategoriesViewModel
 import de.hagi089.obelix.ui.settings.SettingsUiState
 import de.hagi089.obelix.ui.settings.SettingsViewModel
+import de.hagi089.obelix.ui.settings.TechnikViewModel
 
 private sealed interface Confirm {
     data object RenewCode : Confirm
@@ -70,6 +71,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     categoriesViewModel: CategoriesViewModel,
     backupViewModel: BackupViewModel,
+    technikViewModel: TechnikViewModel,
     user: AuthUser,
     onSignOut: () -> Unit,
     onOpenImport: () -> Unit,
@@ -133,6 +135,9 @@ fun SettingsScreen(
         }
         HorizontalDivider()
         NotificationSection(enabled = notificationsEnabled, onEnabledChange = onNotificationsChange, lastCheck = lastCheck)
+        // Version 30: Technik (Geräte und Schlüssel) für alle; bearbeiten nur ADMIN.
+        HorizontalDivider()
+        TechnikSection(viewModel = technikViewModel, isAdmin = profile?.isAdmin == true)
         if (profile?.isAdmin == true) {
             // Kategorien verwalten: nur ADMIN (Mitglieder sehen den Bereich nicht).
             HorizontalDivider()

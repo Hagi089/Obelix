@@ -40,6 +40,12 @@ import de.hagi089.obelix.data.planned.PlannedExpenseRepository
 import de.hagi089.obelix.data.repairs.FirestoreRepairRepository
 import de.hagi089.obelix.data.repairs.RepairRepository
 import de.hagi089.obelix.data.settings.ThemePreference
+import de.hagi089.obelix.data.technik.FirestoreTechnikRepository
+import de.hagi089.obelix.data.technik.KeystoreSecretBox
+import de.hagi089.obelix.data.technik.SharedPrefsTextStore
+import de.hagi089.obelix.data.technik.TechnikConfigSync
+import de.hagi089.obelix.data.technik.TechnikLocalStore
+import de.hagi089.obelix.data.technik.TechnikRepository
 import de.hagi089.obelix.data.user.FirestoreUserRepository
 import de.hagi089.obelix.data.user.UserRepository
 import de.hagi089.obelix.notifications.AndroidChangePoster
@@ -110,6 +116,13 @@ class AppContainer(context: Context) {
             now = { Stamp.ofMillis(System.currentTimeMillis()) },
         )
     }
+
+    /** Version 30 (Technik, Thread 2): zentrale Gerätekonfiguration in Firestore und verschlüsselte Ablage auf dem Gerät. */
+    val technikRepository: TechnikRepository by lazy { FirestoreTechnikRepository(firestore) }
+
+    val technikLocalStore: TechnikLocalStore by lazy { TechnikLocalStore(KeystoreSecretBox(), SharedPrefsTextStore(appContext)) }
+
+    val technikConfigSync: TechnikConfigSync by lazy { TechnikConfigSync(technikRepository, technikLocalStore) }
 
     /** Übergabe von Code und Name zwischen Registrierungsformular und Codebildschirm. */
     val registrationHandoff = RegistrationHandoff()

@@ -54,6 +54,7 @@ import de.hagi089.obelix.ui.repairs.RepairListViewModel
 import de.hagi089.obelix.ui.settings.CategoriesViewModel
 import de.hagi089.obelix.ui.settings.BackupViewModel
 import de.hagi089.obelix.ui.settings.SettingsViewModel
+import de.hagi089.obelix.ui.settings.TechnikViewModel
 
 @Composable
 fun ObelixNavHost(
@@ -326,6 +327,13 @@ fun ObelixNavHost(
             val backupViewModel: BackupViewModel = viewModel(
                 factory = viewModelFactory { initializer { BackupViewModel(container.backupRepository) } },
             )
+            val technikViewModel: TechnikViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer {
+                        TechnikViewModel(container.technikRepository, container.technikLocalStore, container.technikConfigSync, user.uid)
+                    }
+                },
+            )
             val chosenDark by container.themePreference.darkMode.collectAsStateWithLifecycle()
             val isDark = chosenDark ?: isSystemInDarkTheme()
             val notificationsEnabled by container.changeNotificationPreference.enabled.collectAsStateWithLifecycle()
@@ -333,6 +341,7 @@ fun ObelixNavHost(
                 viewModel = settingsViewModel,
                 categoriesViewModel = categoriesViewModel,
                 backupViewModel = backupViewModel,
+                technikViewModel = technikViewModel,
                 user = user,
                 onSignOut = onSignOut,
                 onOpenImport = { navController.navigate(ImportRoute) },

@@ -2,7 +2,7 @@ rules_version = '2';
 
 // OBELIX – Firestore-Sicherheitsregeln (Phase 3: Benutzer, Rollen, Zugangscode; Phase 4: Finanzen;
 // Phase 5: geplante Ausgaben; Phase 6: Dateiablage und Belege; Phase 7: Kalender; Phase 8: Auffälligkeiten;
-// Phase 9: Stellplätze; Phase 10: Dokumente).
+// Phase 9: Stellplätze; Phase 10: Dokumente; Version 30: Technik-Konfiguration).
 // Konzept: docs/PROJEKTPLAN.md, Abschnitt 7. Es gibt keinen Haushalt: alle registrierten
 // Benutzer teilen denselben Datenbestand.
 //
@@ -244,6 +244,39 @@ service cloud.firestore {
         && validDay(d.date);
     }
 
+    // Technik (Version 30, Technik-Plan Thread 2): Gerätekonfiguration in technik/config, ein Dokument mit der Liste
+    // devices (höchstens 12 Geräte). Victron-Geräte brauchen einen Schlüssel (32 Hex-Zeichen, klein), nur der Stecker
+    // (SEM) darf eine PIN (4 Ziffern) tragen, die MAC-Adresse ist optional. Regeln kennen keine Schleifen: Die Liste wird
+    // über die Positionen 0 bis 11 geprüft. Eindeutige IDs und Namen prüft die App (TechnikValidator).
+    // Muss zu data/technik/TechnikModels.kt (TechnikLimits, TechnikValidator) passen.
+    function validTechnikDevice(d) {
+      return d is map
+        && d.keys().hasOnly(['id', 'bleName', 'label', 'kind', 'key', 'pin', 'address'])
+        && d.keys().hasAll(['id', 'bleName', 'label', 'kind'])
+        && d.id is string && d.id.size() >= 1 && d.id.size() <= 40 && d.id.matches('^[a-z0-9-]+$')
+        && validText(d.bleName, 60)
+        && validText(d.label, 40)
+        && d.kind in ['VICTRON', 'BMS', 'SEM']
+        && ((d.kind == 'VICTRON') == ('key' in d))
+        && (!('key' in d) || (d.key is string && d.key.matches('^[0-9a-f]{32}$')))
+        && (!('pin' in d) || (d.kind == 'SEM' && d.pin is string && d.pin.matches('^[0-9]{4}$')))
+        && (!('address' in d) || (d.address is string && d.address.matches('^([0-9A-F]{2}:){5}[0-9A-F]{2}$')));
+    }
+    function technikDeviceAt(list, i) {
+      return list.size() <= i || validTechnikDevice(list[i]);
+    }
+    function validTechnik(d) {
+      return d.keys().hasOnly(['devices', 'updatedAt', 'updatedBy'])
+        && d.keys().hasAll(['devices', 'updatedAt', 'updatedBy'])
+        && d.devices is list && d.devices.size() <= 12
+        && technikDeviceAt(d.devices, 0) && technikDeviceAt(d.devices, 1) && technikDeviceAt(d.devices, 2)
+        && technikDeviceAt(d.devices, 3) && technikDeviceAt(d.devices, 4) && technikDeviceAt(d.devices, 5)
+        && technikDeviceAt(d.devices, 6) && technikDeviceAt(d.devices, 7) && technikDeviceAt(d.devices, 8)
+        && technikDeviceAt(d.devices, 9) && technikDeviceAt(d.devices, 10) && technikDeviceAt(d.devices, 11)
+        && d.updatedBy == request.auth.uid
+        && d.updatedAt == request.time;
+    }
+
     // =====================================================================
     // users/{uid}: Name und Rolle. Alle Benutzer sehen alle Namen („Bezahlt von").
     // =====================================================================
@@ -293,6 +326,17 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.updatedAt == request.time;
 
+      allow delete: if false;
+    }
+
+    // =====================================================================
+    // technik/config: Geräte und Schlüssel des Bereichs „Technik“ (Version 30). Lesen alle Benutzer (die App legt die
+    // Konfiguration verschlüsselt auf dem Gerät ab), schreiben nur ADMIN. Andere Dokumente unter technik gibt es nicht.
+    // Gelöscht wird nie (der ADMIN leert stattdessen die Liste).
+    // =====================================================================
+    match /technik/config {
+      allow get: if isUser();
+      allow create, update: if isAdmin() && validTechnik(request.resource.data);
       allow delete: if false;
     }
 

@@ -21,8 +21,9 @@ class BackupCollectionsTest {
     @Test
     fun everyCollectionInTheRulesIsBackedUp_orDeliberatelyExcluded() {
         val inRules = Regex("""match\s+/([A-Za-z]+)/""").findAll(rulesText()).map { it.groupValues[1] }.toSet()
-        // databases = Wurzel der Regeln; config = nur der Zugangscode (Geheimnis); files/chunks = Dateien über ihre Verweise.
-        val deliberatelyExcluded = setOf("databases", "config", "files", "chunks")
+        // databases = Wurzel der Regeln; config = nur der Zugangscode (Geheimnis); files/chunks = Dateien über ihre Verweise;
+        // technik = Victron-Schlüssel und Stecker-PIN (Geheimnisse, Version 30; Sicherung über die verschlüsselte Datei).
+        val deliberatelyExcluded = setOf("databases", "config", "files", "chunks", "technik")
         assertEquals(inRules - deliberatelyExcluded, BackupCollections.ALL.toSet())
     }
 

@@ -61,6 +61,8 @@ import de.hagi089.obelix.ui.navigation.navigateToTopLevel
 import de.hagi089.obelix.ui.onboarding.AccessCodeScreen
 import de.hagi089.obelix.ui.onboarding.AccessCodeViewModel
 import de.hagi089.obelix.ui.notifications.ChangeNotificationSetup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ObelixApp(container: AppContainer, openArea: ChangeArea? = null, onAreaOpened: () -> Unit = {}) {
@@ -80,6 +82,8 @@ fun ObelixApp(container: AppContainer, openArea: ChangeArea? = null, onAreaOpene
         if (signedOut) {
             container.changeCheckScheduler.cancel()
             container.changeNotificationPreference.clearAllWatermarks()
+            // Version 30: Schlüssel und PIN der Technik-Geräte bleiben nicht auf dem Gerät eines Abgemeldeten.
+            withContext(Dispatchers.IO) { container.technikLocalStore.clear() }
         }
     }
 
@@ -122,6 +126,10 @@ fun ObelixApp(container: AppContainer, openArea: ChangeArea? = null, onAreaOpene
             )
             is ProfileState.Ready -> {
                 ChangeNotificationSetup(container, current.user.uid)
+                // Version 30: Gerätekonfiguration nach der Anmeldung einmal vom Server holen und verschlüsselt ablegen.
+                LaunchedEffect(current.user.uid) {
+                    withContext(Dispatchers.IO) { container.technikConfigSync.refresh() }
+                }
                 ObelixMainScaffold(
                     user = current.user,
                     container = container,

@@ -1912,3 +1912,158 @@ describe('R-13 Dokumente (documents)', () => {
     await assertFails(setDoc(doc(db, 'unbekannt/x'), { a: 1 }));
   });
 });
+
+// =====================================================================
+// R-14 Technik: Geräte und Schlüssel (technik/config, Version 30). Nur Testschlüssel, keine echten Schlüssel oder PINs.
+// Schreibform wie FirestoreTechnikRepository.update (devices, updatedAt = Serverzeit, updatedBy).
+// =====================================================================
+const TEST_KEY = '0123456789abcdef0123456789abcdef';
+
+function techDevices() {
+  return [
+    { id: 'd-shunt', bleName: 'SmartShunt HQ1', label: 'AGM', kind: 'VICTRON', key: TEST_KEY },
+    { id: 'd-solar1', bleName: 'SmartSolar HQ2', label: 'Solar 1', kind: 'VICTRON', key: TEST_KEY, address: 'AA:BB:CC:DD:EE:01' },
+    { id: 'd-solar2', bleName: 'SmartSolar HQ3', label: 'Solar 2', kind: 'VICTRON', key: TEST_KEY },
+    { id: 'd-charger', bleName: 'Blue Smart HQ4', label: 'Ladegerät', kind: 'VICTRON', key: TEST_KEY },
+    { id: 'd-bms', bleName: 'DP04S007L4S100A', label: 'Lithium', kind: 'BMS' },
+    { id: 'd-sem', bleName: 'Voltcraft', label: '230 Volt', kind: 'SEM', pin: '0000' },
+  ];
+}
+
+function techConfig(uid, o = {}) {
+  return { devices: techDevices(), updatedAt: serverTimestamp(), updatedBy: uid, ...o };
+}
+
+async function seedTechnik() {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'technik/config'), {
+      devices: techDevices(), updatedAt: Timestamp.now(), updatedBy: 'admin',
+    });
+  });
+}
+
+describe('R-14 Technik: Geräte und Schlüssel (technik/config)', () => {
+  it('R-14a ADMIN legt die Konfiguration an, alle Benutzer lesen sie (Schlüssel, PIN, MAC)', async () => {
+    await assertSucceeds(setDoc(doc(as('admin'), 'technik/config'), techConfig('admin')));
+    const snap = await assertSucceeds(getDoc(doc(as('member'), 'technik/config')));
+    if (snap.data().devices.length !== 6 || snap.data().devices[0].key !== TEST_KEY) throw new Error('Geräte erwartet');
+    if (snap.data().devices[5].pin !== '0000') throw new Error('PIN erwartet');
+  });
+
+  it('R-14b noch nicht eingerichtet: Lesen geht (Dokument fehlt), ohne Benutzerdokument oder Anmeldung nicht', async () => {
+    const snap = await assertSucceeds(getDoc(doc(as('member'), 'technik/config')));
+    if (snap.exists()) throw new Error('darf nicht existieren');
+    await seedTechnik();
+    await assertFails(getDoc(doc(as('stranger'), 'technik/config')));
+    await assertFails(getDoc(doc(anon(), 'technik/config')));
+  });
+
+  it('R-14c MEMBER, Konto ohne Freischaltung und anonym dürfen nicht schreiben', async () => {
+    await assertFails(setDoc(doc(as('member'), 'technik/config'), techConfig('member')));
+    await assertFails(setDoc(doc(as('stranger'), 'technik/config'), techConfig('stranger')));
+    await assertFails(setDoc(doc(anon(), 'technik/config'), techConfig('x')));
+    await seedTechnik();
+    await assertFails(updateDoc(doc(as('member'), 'technik/config'), { devices: [], updatedAt: serverTimestamp(), updatedBy: 'member' }));
+  });
+
+  it('R-14d ADMIN ändert und leert die Liste; nach Zurückstufen zum MEMBER nicht mehr', async () => {
+    await seedTechnik();
+    const db = as('admin');
+    const fewer = techDevices().slice(0, 2);
+    await assertSucceeds(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices: fewer })));
+    await assertSucceeds(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices: [] })));
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await updateDoc(doc(context.firestore(), 'users/admin'), { role: 'MEMBER' });
+    });
+    await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin')));
+  });
+
+  it('R-14e Art und Schlüssel/PIN passen zusammen', async () => {
+    const db = as('admin');
+    const withDevice = (d) => techConfig('admin', { devices: [d] });
+    const victron = { id: 'v1', bleName: 'SmartSolar', label: 'Solar', kind: 'VICTRON', key: TEST_KEY };
+    await assertSucceeds(setDoc(doc(db, 'technik/config'), withDevice(victron)));
+    const { key, ...victronWithoutKey } = victron;
+    await assertFails(setDoc(doc(db, 'technik/config'), withDevice(victronWithoutKey)));
+    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ ...victron, pin: '1234' })));
+    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ id: 'b1', bleName: 'DP04', label: 'Akku', kind: 'BMS', key: TEST_KEY })));
+    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ id: 'b1', bleName: 'DP04', label: 'Akku', kind: 'BMS', pin: '1234' })));
+    await assertSucceeds(setDoc(doc(db, 'technik/config'), withDevice({ id: 's1', bleName: 'Voltcraft', label: 'Stecker', kind: 'SEM' })));
+    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ id: 's1', bleName: 'Voltcraft', label: 'Stecker', kind: 'SEM', key: TEST_KEY })));
+    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ ...victron, kind: 'SWITCH' })));
+  });
+
+  it('R-14f Formate: Schlüssel, PIN, MAC, ID, Namen, unbekannte Felder', async () => {
+    const db = as('admin');
+    const withDevice = (d) => techConfig('admin', { devices: [d] });
+    const v = { id: 'v1', bleName: 'SmartSolar', label: 'Solar', kind: 'VICTRON', key: TEST_KEY };
+    const sem = { id: 's1', bleName: 'Voltcraft', label: 'Stecker', kind: 'SEM' };
+    for (const bad of [
+      { ...v, key: TEST_KEY.toUpperCase() },
+      { ...v, key: TEST_KEY.slice(0, 31) },
+      { ...v, key: TEST_KEY + '0' },
+      { ...v, key: 'zz23456789abcdef0123456789abcdef' },
+      { ...sem, pin: '123' },
+      { ...sem, pin: '12a4' },
+      { ...sem, pin: 1234 },
+      { ...v, address: 'aa:bb:cc:dd:ee:ff' },
+      { ...v, address: 'AA-BB-CC-DD-EE-FF' },
+      { ...v, id: 'Grossbuchstabe' },
+      { ...v, id: '' },
+      { ...v, id: 'x'.repeat(41) },
+      { ...v, bleName: '' },
+      { ...v, bleName: 'n'.repeat(61) },
+      { ...v, label: '' },
+      { ...v, label: 'l'.repeat(41) },
+      { ...v, extra: 1 },
+      'kein Objekt',
+    ]) {
+      await assertFails(setDoc(doc(db, 'technik/config'), withDevice(bad)));
+    }
+    await assertSucceeds(setDoc(doc(db, 'technik/config'), withDevice({ ...v, address: 'AA:BB:CC:DD:EE:FF', id: 'x'.repeat(40), label: 'l'.repeat(40), bleName: 'n'.repeat(60) })));
+    await assertSucceeds(setDoc(doc(db, 'technik/config'), withDevice({ ...sem, pin: '0815' })));
+  });
+
+  it('R-14g höchstens 12 Geräte; jedes Gerät wird geprüft, auch das letzte', async () => {
+    const db = as('admin');
+    const many = (n) => Array.from({ length: n }, (_, i) => ({ id: `d${i}`, bleName: `Gerät ${i}`, label: `G${i}`, kind: 'VICTRON', key: TEST_KEY }));
+    await assertSucceeds(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices: many(12) })));
+    await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices: many(13) })));
+    const lastBad = many(12);
+    lastBad[11] = { ...lastBad[11], key: 'falsch' };
+    await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices: lastBad })));
+    await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices: 'keine Liste' })));
+  });
+
+  it('R-14h Audit: updatedBy = eigener ADMIN, updatedAt = Serverzeit; keine weiteren Felder', async () => {
+    const db = as('admin');
+    await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin', { updatedBy: 'member' })));
+    await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin', { updatedAt: Timestamp.fromMillis(1000) })));
+    const { updatedAt, ...withoutTime } = techConfig('admin');
+    await assertFails(setDoc(doc(db, 'technik/config'), withoutTime));
+    const { updatedBy, ...withoutBy } = techConfig('admin');
+    await assertFails(setDoc(doc(db, 'technik/config'), withoutBy));
+    await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin', { pins: { Voltcraft: '0000' } })));
+  });
+
+  it('R-14i Löschen nie, andere Dokumente unter technik und Auflisten gesperrt', async () => {
+    await seedTechnik();
+    await assertFails(deleteDoc(doc(as('admin'), 'technik/config')));
+    await assertFails(deleteDoc(doc(as('member'), 'technik/config')));
+    await assertFails(setDoc(doc(as('admin'), 'technik/other'), techConfig('admin')));
+    await assertFails(getDoc(doc(as('admin'), 'technik/other')));
+    await assertFails(getDocs(collection(as('admin'), 'technik')));
+  });
+
+  it('R-14j Regression: Zugangscode weiter nur ADMIN, Benutzer und Finanzen unverändert, Unbekanntes gesperrt', async () => {
+    await seedTechnik();
+    await assertFails(getDoc(doc(as('member'), 'config/access')));
+    await assertSucceeds(getDoc(doc(as('admin'), 'config/access')));
+    await assertSucceeds(getDocs(collection(as('member'), 'users')));
+    await assertSucceeds(setDoc(doc(as('member'), 'transactions/t1'), {
+      type: 'EXPENSE', date: '2026-12-12', amountCents: 100, categoryId: 'c1', paidByUid: 'member', settlement: 'OPEN',
+      description: 'Test', comment: '', createdAt: serverTimestamp(), createdBy: 'member',
+    }));
+    await assertFails(setDoc(doc(as('admin'), 'unbekannt/x'), { a: 1 }));
+  });
+});
