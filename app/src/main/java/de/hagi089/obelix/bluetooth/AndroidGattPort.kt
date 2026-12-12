@@ -41,7 +41,7 @@ class AndroidGattPort(context: Context, private val events: GattEvents) : GattPo
     }
 
     /** Ausgehandelte Paketgröße der Verbindung [id] (Diagnose); null ohne Verbindung. */
-    fun mtu(id: String): Int? = synchronized(conns) { conns[id]?.mtu }
+    override fun mtu(id: String): Int? = synchronized(conns) { conns[id]?.mtu }
 
     private val conns = HashMap<String, Conn>()
 
