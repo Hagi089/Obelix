@@ -66,8 +66,10 @@ class SemDiagnostics {
         dropped = count
     }
 
-    fun text(): String = buildString {
-        append("Verbindungen ").append(connections).append(", angemeldet ").append(logins).append('\n')
+    /** [mtu] = ausgehandelte Paketgröße der aktuellen Verbindung (null = unbekannt bzw. getrennt). */
+    fun text(mtu: Int? = null): String = buildString {
+        append("Verbindungen ").append(connections).append(", angemeldet ").append(logins)
+        append(" · MTU ").append(mtu?.toString() ?: "–").append('\n')
         append("Gesendet M/T/J: ").append(sent.joinToString("/"))
         append(" · nicht angenommen: ").append(sendFailed.joinToString("/")).append('\n')
         append("Meldungen: ").append(notifications).append(" (Größen ").append(sizes.joinToString(", ")).append(")\n")

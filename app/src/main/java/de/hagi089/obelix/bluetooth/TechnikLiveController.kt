@@ -55,6 +55,7 @@ class TechnikLiveController(context: Context, localStore: TechnikLocalStore) : T
     private val guardedPort = object : GattPort {
         override fun connect(id: String, address: String, kind: DeviceKind) = androidPort.connect(id, address, kind)
         override fun disconnect(id: String) = androidPort.disconnect(id)
+        override fun mtu(id: String): Int? = androidPort.mtu(id)
         override fun write(id: String, request: ByteArray): Boolean {
             val kind = kinds[id] ?: return false
             return SendGuard.isAllowed(kind, request, engine.pinOf(id)) && androidPort.write(id, request)

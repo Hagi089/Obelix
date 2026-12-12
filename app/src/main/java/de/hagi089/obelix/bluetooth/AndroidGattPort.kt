@@ -36,7 +36,12 @@ class AndroidGattPort(context: Context, private val events: GattEvents) : GattPo
 
     private class Conn(val gatt: BluetoothGatt, val kind: DeviceKind) {
         var write: BluetoothGattCharacteristic? = null
+        /** Ausgehandelte Paketgröße (nur zur Anzeige in der Diagnose). */
+        @Volatile var mtu: Int = DEFAULT_MTU
     }
+
+    /** Ausgehandelte Paketgröße der Verbindung [id] (Diagnose); null ohne Verbindung. */
+    fun mtu(id: String): Int? = synchronized(conns) { conns[id]?.mtu }
 
     private val conns = HashMap<String, Conn>()
 
@@ -94,12 +99,24 @@ class AndroidGattPort(context: Context, private val events: GattEvents) : GattPo
                 return
             }
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                if (!gatt.discoverServices()) fail(gatt)
+                // Größere Pakete anfordern (wie iOS es von selbst tut): Mit der Standardgröße (23 Byte) kamen vom
+                // Stecker bei Tages- und Jahresverlauf nur die ersten 20 von 55 Byte an (Diagnose Version 38).
+                // Weiter geht es in onMtuChanged; lehnt Android die Anfrage ab, gleich mit der Dienstsuche.
+                val asked = runCatching { gatt.requestMtu(MTU) }.getOrDefault(false)
+                if (!asked && !gatt.discoverServices()) fail(gatt)
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
                 synchronized(conns) { conns.remove(id) }
                 runCatching { gatt.close() }
                 events.onDisconnected(id)
             }
+        }
+
+        @SuppressLint("MissingPermission")
+        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            val conn = current(id, gatt) ?: return
+            conn.mtu = if (status == BluetoothGatt.GATT_SUCCESS) mtu else DEFAULT_MTU
+            // Auch wenn das Gerät die größere MTU ablehnt: mit der Standardgröße weitermachen.
+            if (!gatt.discoverServices()) fail(gatt)
         }
 
         @SuppressLint("MissingPermission")
@@ -164,6 +181,8 @@ class AndroidGattPort(context: Context, private val events: GattEvents) : GattPo
         val BMS = Uuids(uuid("ff00"), uuid("ff01"), uuid("ff02"))
         val SEM = Uuids(uuid("fff0"), uuid("fff4"), uuid("fff3"))
         val CCCD: UUID = uuid("2902")
+        const val MTU = 247
+        const val DEFAULT_MTU = 23
 
         fun uuid(short: String): UUID = UUID.fromString("0000$short-0000-1000-8000-00805f9b34fb")
 

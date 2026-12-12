@@ -23,6 +23,9 @@ interface GattPort {
 
     /** Verbindung trennen und freigeben (auch während des Aufbaus). */
     fun disconnect(id: String)
+
+    /** Ausgehandelte Paketgröße (MTU) der Verbindung, nur für die Diagnose; null = unbekannt. */
+    fun mtu(id: String): Int? = null
 }
 
 /**
