@@ -645,7 +645,6 @@
     <string name="finance_col_date">Datum</string>
     <string name="finance_col_booking">Buchung</string>
     <string name="finance_col_amount">Betrag</string>
-    <string name="document_open">Öffnen</string>
     <string name="document_open_description">%1$s öffnen</string>
     <string name="document_badge_image">BILD</string>
 </resources>
