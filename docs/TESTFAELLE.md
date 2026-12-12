@@ -704,12 +704,12 @@ Zeigt für jedes der 25 Kriterien, womit es belegt ist. **Automatisch** = Lauf i
 | Nr. | Schritt | Erwartung | Ergebnis |
 |---|---|---|---|
 | G24-01 | Version 37 **ohne Deinstallieren** installieren; Einstellungen | Daten bleiben; unten „Version 37“ | ⏳ |
-| G24-02 | Technik öffnen, Stecker „Obelix 230 Volt (außen)“ antippen, bis zu 2 min warten | „Heute“ und „Gesamt“ zeigen Werte statt „–“ | ⏳ |
+| G24-02 | Technik öffnen, Stecker „Obelix 230 Volt (außen)“ antippen, bis zu 2 min warten | „Heute“ und „Gesamt“ zeigen Werte statt „–“ | ❌ mit Version 37 (weiter „–“), ✅ mit Version 39 |
 | G24-03 | Werte mit der Voltcraft-App vergleichen (vorher/nachher, nicht gleichzeitig verbunden) | „Heute“ ≈ Tageswert der App; „Gesamt“ ≈ Summe der Monate (kWh, unter 10 kWh 3 Nachkommastellen), nie kleiner als „Heute“ | ⏳ |
 | G24-04 | Nach einer vollen Stunde erneut ansehen | „Heute“ wächst weiter, keine Rückkehr zu „–“ | ⏳ |
 | G24-05 | Regression: Leistung, Spannung, Strom, Hz; übrige Technik-Geräte | Wie in Version 36 | ⏳ |
-| G24-06 | **Version 38 (Diagnose):** Version 38 installieren, Technik → Stecker antippen, 2 min warten, ganz nach unten scrollen | Block „Diagnose Stecker“; Text markieren, kopieren und an Claude schicken (oder Bildschirmfoto). Wichtig: „Gesendet M/T/J“, „nicht angenommen“, „Meldungen (Größen …)“, „Rahmen M/T/J“, „Letzte andere Meldung“ | ⏳ |
-| G24-07 | **Version 39 (größere Pakete):** Version 39 installieren, Technik → Stecker, 2 min warten | „Heute“ und „Gesamt“ mit Werten; Diagnose: „MTU“ größer als 23 (z. B. 247), „Rahmen M/T/J“ mit T und J > 0, „verworfen“ bleibt (fast) 0 | ⏳ |
+| G24-06 | ✅ (12.12.2026: T/J gesendet 3/3, angenommen, aber nur 20-Byte-Anfänge der 55-Byte-Antworten → Ursache MTU) **Version 38 (Diagnose):** Version 38 installieren, Technik → Stecker antippen, 2 min warten, ganz nach unten scrollen | Block „Diagnose Stecker“; Text markieren, kopieren und an Claude schicken (oder Bildschirmfoto). Wichtig: „Gesendet M/T/J“, „nicht angenommen“, „Meldungen (Größen …)“, „Rahmen M/T/J“, „Letzte andere Meldung“ | ⏳ |
+| G24-07 | **Version 39 (größere Pakete):** Version 39 installieren, Technik → Stecker, 2 min warten | „Heute“ und „Gesamt“ mit Werten; Diagnose: „MTU“ größer als 23 (z. B. 247), „Rahmen M/T/J“ mit T und J > 0, „verworfen“ bleibt (fast) 0 | ✅ (Benutzer 12.12.2026: „passt alles“) |
 | G24-08 | Regression Version 39: Lithium-Akku (Werte, Zellen) und Stecker-Messwerte | Wie in Version 38; Akku verbindet weiterhin | ⏳ |
 
 **Hinweis:** Bleibt „Gesamt“ leer, obwohl Version 37 installiert ist, bitte unten in den Einstellungen die Version prüfen (ältere App auf dem Gerät?). Nach Neustart/Stromausfall des Steckers können gespeicherte Stunden fehlen – das zeigt auch die Voltcraft-App.
