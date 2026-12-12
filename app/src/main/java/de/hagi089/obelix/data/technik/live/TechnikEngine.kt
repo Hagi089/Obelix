@@ -160,6 +160,7 @@ class TechnikEngine(
                     rssi = sighting?.rssi,
                     address = link.address,
                     cells = link.cells,
+                    diagnostics = link.semDiagnostics?.text(),
                 )
             }
         }

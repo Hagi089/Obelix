@@ -15,8 +15,11 @@ interface GattPort {
     /** Verbindung zu [address] aufbauen, Dienst suchen und Benachrichtigungen einschalten. */
     fun connect(id: String, address: String, kind: DeviceKind)
 
-    /** Eine Anfrage senden. Wird nur mit Anfragen aufgerufen, die [SendGuard.isAllowed] erlaubt. */
-    fun write(id: String, request: ByteArray)
+    /**
+     * Eine Anfrage senden. Wird nur mit Anfragen aufgerufen, die [SendGuard.isAllowed] erlaubt. Rückgabe: true, wenn
+     * die Anfrage an den Funk übergeben wurde (nur für die Diagnose).
+     */
+    fun write(id: String, request: ByteArray): Boolean
 
     /** Verbindung trennen und freigeben (auch während des Aufbaus). */
     fun disconnect(id: String)
@@ -91,11 +94,16 @@ class GattLink(
 
     private var bmsAssembler = JbdBms.Assembler()
     private var semAssembler = Sem6000.Assembler()
+    /** Verworfene Bytes früherer Verbindungen (nur Diagnose). */
+    private var semDroppedBefore = 0
     private val cellGuard = CellGuard()
     private var basic: JbdBms.Basic? = null
     private var measure: Sem6000.Measure? = null
     private var day: Sem6000.Day? = null
     private var year: Sem6000.Year? = null
+
+    /** Nur beim Stecker: Diagnose für die Detailansicht. */
+    val semDiagnostics: SemDiagnostics? = if (kind == DeviceKind.SEM) SemDiagnostics() else null
 
     /** Ob eine Verbindung gewollt ist (Adresse bekannt; beim Stecker zusätzlich gültige, nicht abgelehnte PIN). */
     fun wanted(): Boolean = address != null && !(kind == DeviceKind.SEM && (Sem6000.cleanPin(pin) == null || pinRejected))
@@ -183,6 +191,7 @@ class GattLink(
         toIdle()
         phase = Phase.CONNECTING
         connectStartedMs = nowMs
+        semDiagnostics?.onConnect()
         port.connect(id, target, kind)
     }
 
@@ -193,6 +202,7 @@ class GattLink(
         semLoggedIn = false
         semHistoryAtMs = null
         bmsAssembler = JbdBms.Assembler()
+        semDroppedBefore += semAssembler.badCount
         semAssembler = Sem6000.Assembler()
     }
 
@@ -221,7 +231,10 @@ class GattLink(
         if (due.isEmpty()) return
         pending.removeAll(due)
         due.forEach { (_, request) ->
-            if (SendGuard.isAllowed(kind, request, pin)) port.write(id, request)
+            if (SendGuard.isAllowed(kind, request, pin)) {
+                val ok = port.write(id, request)
+                semDiagnostics?.onSend(request, ok)
+            }
         }
     }
 
@@ -244,10 +257,16 @@ class GattLink(
 
     private fun onSemBytes(bytes: ByteArray, nowMs: Long): Boolean {
         var changed = false
-        semAssembler.push(bytes).forEach { frame ->
+        val diag = semDiagnostics
+        diag?.onNotification(bytes)
+        val frames = semAssembler.push(bytes)
+        diag?.setDropped(semDroppedBefore + semAssembler.badCount)
+        frames.forEach { frame ->
+            diag?.onFrame(frame)
             when (frame.cmd) {
                 Sem6000.CMD_LOGIN -> {
                     if (frame.data.isNotEmpty() && frame.data[0].toInt() == 0) {
+                        diag?.onLogin()
                         semLoggedIn = true
                         semHistoryAtMs = null
                         nextPollMs = nowMs
@@ -261,7 +280,10 @@ class GattLink(
                     }
                     return@forEach
                 }
-                Sem6000.CMD_DAY -> Sem6000.decodeDay(frame.data, hourOf(nowMs))?.let { day = it }
+                Sem6000.CMD_DAY -> {
+                    val decoded = Sem6000.decodeDay(frame.data, hourOf(nowMs))
+                    if (decoded != null) day = decoded else diag?.onDayRejected()
+                }
                 Sem6000.CMD_YEAR -> Sem6000.decodeYear(frame.data)?.let { year = it }
                 Sem6000.CMD_MEASURE -> Sem6000.decodeMeasure(frame.data, frame.newHardware)?.let { measure = it }
             }

@@ -568,6 +568,7 @@
     <string name="live_no_data">noch keine Messdaten</string>
     <string name="live_rssi">%1$d dBm</string>
     <string name="live_address">MAC-Adresse: %1$s</string>
+    <string name="live_diagnostics">Diagnose Stecker\n%1$s</string>
     <string name="live_info">Hinweis: %1$s</string>
     <string name="live_cells">Zellen</string>
     <string name="live_cell">Zelle %1$d</string>

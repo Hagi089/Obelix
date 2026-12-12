@@ -25,8 +25,12 @@ internal class FakePort : GattPort {
         calls += Call.Connect(id, address, kind)
     }
 
-    override fun write(id: String, request: ByteArray) {
+    /** Antwort von [write]; false simuliert „Android hat die Anfrage nicht angenommen“. */
+    var writeAccepted = true
+
+    override fun write(id: String, request: ByteArray): Boolean {
         calls += Call.Write(id, request.toList())
+        return writeAccepted
     }
 
     override fun disconnect(id: String) {

@@ -54,21 +54,21 @@ class AndroidGattPort(context: Context, private val events: GattEvents) : GattPo
     }
 
     @SuppressLint("MissingPermission")
-    override fun write(id: String, request: ByteArray) {
-        val conn = synchronized(conns) { conns[id] } ?: return
-        val ch = conn.write ?: return
+    override fun write(id: String, request: ByteArray): Boolean {
+        val conn = synchronized(conns) { conns[id] } ?: return false
+        val ch = conn.write ?: return false
         val type = if (ch.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) {
             BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         } else {
             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         }
-        runCatching {
+        return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                conn.gatt.writeCharacteristic(ch, request, type)
+                conn.gatt.writeCharacteristic(ch, request, type) == BluetoothStatusCodes.SUCCESS
             } else {
                 writeLegacy(conn.gatt, ch, request, type)
             }
-        }
+        }.getOrDefault(false)
     }
 
     @SuppressLint("MissingPermission")

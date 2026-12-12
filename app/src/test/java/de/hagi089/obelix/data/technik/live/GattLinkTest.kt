@@ -174,6 +174,48 @@ class GattLinkTest {
         assertEquals(LiveStatus.LIVE, link.status(8100, 0, seen = true))
     }
 
+    /** Echte Rahmen vom 12.12.2026 19:32 (Tag Prüfsumme 7B, Jahr BD), in 20-Byte-Häppchen. */
+    private val realDay = bytes(
+        0x0F, 0x33, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x04, 0x5E, 0x04, 0x2C, 0x03, 0x6C, 0x00, 0xAF,
+        0x00, 0xCC, 0x00, 0xB2, 0x00, 0xC1, 0x00, 0xCC, 0x00, 0x9F, 0x00, 0xCD, 0x03, 0x34, 0x01, 0xFF, 0x00, 0xBB,
+        0x00, 0x8E, 0x00, 0xBE, 0x00, 0x9B, 0x00, 0xBB, 0x00, 0xB9, 0x00, 0xA1, 0x00, 0xC6, 0x00, 0xEF, 0x7B, 0xFF, 0xFF,
+    )
+    private val realYear = bytes(0x0F, 0x33, 0x0C, 0x00, *IntArray(45), 0x1C, 0xBC, 0x00, 0xBD, 0xFF, 0xFF)
+
+    private fun GattLink.feed(raw: ByteArray, at: Long) = raw.toList().chunked(20).forEach { onBytes(it.toByteArray(), at) }
+
+    @Test
+    fun steckerZeigtHeuteUndGesamtAusEchtenRahmenUndDiagnose() {
+        val link = GattLink("s1", DeviceKind.SEM, port) { 19 }.also {
+            it.address = SEM_ADDRESS
+            it.pin = "1234"
+        }.connectedAt(0)
+        link.onBytes(SEM_LOGIN_OK, 100)
+        link.tick(800, active = true)
+        link.tick(1500, active = true)
+        link.onBytes(SEM_MEASURE, 1600)
+        link.feed(realDay, 1700)
+        link.feed(realYear, 1800)
+        assertEquals("6,24 kWh", link.readout!!.metrics.first { it.label == "Heute" }.let { "${it.value} ${it.unit}" })
+        assertEquals("7,356 kWh", link.readout!!.metrics.first { it.label == "Gesamt" }.let { "${it.value} ${it.unit}" })
+        val text = link.semDiagnostics!!.text()
+        assertTrue(text, text.contains("Verbindungen 1, angemeldet 1"))
+        assertTrue(text, text.contains("Gesendet M/T/J: 1/1/1 · nicht angenommen: 0/0/0"))
+        assertTrue(text, text.contains("Rahmen M/T/J: 1/1/1 · trotz Prüfsumme T/J: 1/1"))
+        assertTrue(text, text.contains("Letzte andere Meldung: 0f 33 0c 00"))
+    }
+
+    @Test
+    fun diagnoseZaehltNichtAngenommeneAnfragenUndAkkuHatKeine() {
+        port.writeAccepted = false
+        val link = sem().connectedAt(0)
+        link.onBytes(SEM_LOGIN_OK, 100)
+        link.tick(800, active = true)
+        link.tick(1500, active = true)
+        assertTrue(link.semDiagnostics!!.text().contains("Gesendet M/T/J: 1/1/1 · nicht angenommen: 1/1/1"))
+        assertEquals(null, bms().semDiagnostics)
+    }
+
     @Test
     fun abgelehntePinTrenntUndVersuchtEsNichtWeiterBisZurNeuenPin() {
         val link = sem().connectedAt(0)
