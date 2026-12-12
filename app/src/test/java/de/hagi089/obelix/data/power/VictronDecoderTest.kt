@@ -98,5 +98,9 @@ class VictronDecoderTest {
         assertEquals("1.234,50", formatGerman(1234.5, 2))
         assertEquals("-3,4", formatGerman(-3.42, 1))
         assertEquals("0,0", formatGerman(-0.001, 1))
+        // wie der Browser: Rundung auf der kürzesten Dezimaldarstellung
+        assertEquals("1,01", formatGerman(1.005, 2))
+        assertEquals("12,35", formatGerman(12.345, 2))
+        assertEquals("-3", formatGerman(-2.5, 0))
     }
 }

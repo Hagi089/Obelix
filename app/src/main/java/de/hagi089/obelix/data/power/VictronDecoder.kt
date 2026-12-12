@@ -1,7 +1,6 @@
 package de.hagi089.obelix.data.power
 
 import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -60,7 +59,7 @@ class CurrentSmoothing {
         if (last == null || nowMs - last > CURRENT_GAP_MS) {
             average = drain
         } else {
-            average += (drain - average) * (1 - exp(-max(0L, nowMs - last) / CURRENT_SMOOTH_MS))
+            average += (drain - average) * (1 - StrictMath.exp(-max(0L, nowMs - last) / CURRENT_SMOOTH_MS))
         }
         lastMs = nowMs
         return average
