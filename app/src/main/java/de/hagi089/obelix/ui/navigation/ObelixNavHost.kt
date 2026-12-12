@@ -59,6 +59,9 @@ import de.hagi089.obelix.ui.technik.TechnikDetailScreen
 import de.hagi089.obelix.ui.technik.TechnikLiveViewModel
 import de.hagi089.obelix.ui.technik.TechnikNearbyScreen
 import de.hagi089.obelix.ui.technik.TechnikScreen
+import de.hagi089.obelix.ui.dashboard.DashboardPowerViewModel
+import de.hagi089.obelix.ui.more.MoreItem
+import de.hagi089.obelix.ui.more.MoreScreen
 
 @Composable
 fun ObelixNavHost(
@@ -90,13 +93,34 @@ fun ObelixNavHost(
                     }
                 },
             )
+            // Version 32: Strom-Karte; gescannt wird, solange das Dashboard sichtbar ist und Geräte eingerichtet sind.
+            val powerViewModel: DashboardPowerViewModel = viewModel(
+                factory = viewModelFactory {
+                    initializer { DashboardPowerViewModel(container.technikLiveController, container.technikLocalStore.current) }
+                },
+            )
             DashboardScreen(
                 viewModel = dashboardViewModel,
+                power = powerViewModel,
                 onOpenCalendar = { navController.navigateToTopLevel(TopLevelDestination.CALENDAR) },
+                onOpenTechnik = { navController.navigateToTopLevel(TopLevelDestination.TECHNIK) },
                 onOpenFinance = { navController.navigateToTopLevel(TopLevelDestination.FINANCE) },
                 onOpenPlanned = { navController.navigate(PlannedListRoute) },
-                onOpenRepairs = { navController.navigateToTopLevel(TopLevelDestination.TASKS) },
-                onOpenCampsites = { navController.navigateToTopLevel(TopLevelDestination.CAMPSITES) },
+                onOpenRepairs = { navController.navigateToMoreItem(TasksRoute) },
+                onOpenCampsites = { navController.navigateToMoreItem(CampsitesRoute) },
+            )
+        }
+        composable<MoreRoute> {
+            MoreScreen(
+                onOpen = { item ->
+                    val route: Any = when (item) {
+                        MoreItem.TASKS -> TasksRoute
+                        MoreItem.CAMPSITES -> CampsitesRoute
+                        MoreItem.DOCUMENTS -> DocumentsRoute
+                        MoreItem.SETTINGS -> SettingsRoute
+                    }
+                    navController.navigate(route) { launchSingleTop = true }
+                },
             )
         }
         composable<CalendarRoute> {
@@ -393,17 +417,26 @@ fun ObelixNavHost(
     // Version 26: Antippen einer Benachrichtigung öffnet den Bereich. Erst nach dem NavHost, damit der Graph gesetzt ist.
     LaunchedEffect(openArea) {
         val area = openArea ?: return@LaunchedEffect
-        navController.navigateToTopLevel(area.destination())
+        when (area) {
+            ChangeArea.CALENDAR -> navController.navigateToTopLevel(TopLevelDestination.CALENDAR)
+            ChangeArea.FINANCE -> navController.navigateToTopLevel(TopLevelDestination.FINANCE)
+            // Version 32: Aufgaben, Stellplätze und Dokumente liegen unter „Mehr“.
+            ChangeArea.TASKS -> navController.navigateToMoreItem(TasksRoute)
+            ChangeArea.CAMPSITES -> navController.navigateToMoreItem(CampsitesRoute)
+            ChangeArea.DOCUMENTS -> navController.navigateToMoreItem(DocumentsRoute)
+        }
         onAreaOpened()
     }
 }
 
-private fun ChangeArea.destination(): TopLevelDestination = when (this) {
-    ChangeArea.CALENDAR -> TopLevelDestination.CALENDAR
-    ChangeArea.FINANCE -> TopLevelDestination.FINANCE
-    ChangeArea.TASKS -> TopLevelDestination.TASKS
-    ChangeArea.CAMPSITES -> TopLevelDestination.CAMPSITES
-    ChangeArea.DOCUMENTS -> TopLevelDestination.DOCUMENTS
+/**
+ * Öffnet einen Bereich unter „Mehr“ (Version 32): erst „Mehr“ als Hauptbereich, dann den Bereich darüber. So führt
+ * der Zurück-Pfeil immer zur Liste „Mehr“, egal ob der Bereich aus dem Dashboard, einer Benachrichtigung oder „Mehr“ kam.
+ */
+fun NavHostController.navigateToMoreItem(route: Any) {
+    navigateToTopLevel(TopLevelDestination.MORE)
+    popBackStack(MoreRoute, inclusive = false)
+    navigate(route) { launchSingleTop = true }
 }
 
 /** Wechselt zwischen Hauptbereichen, ohne den Back-Stack aufzublähen. */

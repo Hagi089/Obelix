@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -58,6 +57,14 @@ import de.hagi089.obelix.ui.navigation.RepairFormRoute
 import de.hagi089.obelix.ui.navigation.SettingsRoute
 import de.hagi089.obelix.ui.navigation.TechnikDetailRoute
 import de.hagi089.obelix.ui.navigation.TechnikNearbyRoute
+import de.hagi089.obelix.ui.navigation.CampsitesRoute
+import de.hagi089.obelix.ui.navigation.DocumentsRoute
+import de.hagi089.obelix.ui.navigation.MORE_ROUTES
+import de.hagi089.obelix.ui.navigation.MoreRoute
+import de.hagi089.obelix.ui.navigation.TasksRoute
+import de.hagi089.obelix.ui.navigation.navigateToMoreItem
+import de.hagi089.obelix.ui.theme.ObelixIcons
+import androidx.compose.ui.text.font.FontWeight
 import de.hagi089.obelix.ui.navigation.TopLevelDestination
 import de.hagi089.obelix.ui.navigation.navigateToTopLevel
 import de.hagi089.obelix.ui.onboarding.AccessCodeScreen
@@ -169,17 +176,28 @@ private fun ObelixMainScaffold(
     val currentDestination = backStackEntry?.destination
     val currentTopLevel = TopLevelDestination.entries.firstOrNull { currentDestination.isIn(it) }
     // Alles außer den Hauptbereichen (Einstellungen, Buchungs- und Kalenderformular, geplante Ausgaben, Import) ist ein Unterbildschirm mit Zurück-Pfeil.
+    // Version 32: auch Aufgaben, Stellplätze und Dokumente (unter „Mehr“).
     val isSubScreen = currentDestination != null && currentTopLevel == null
+    // Markierung in der Leiste: Bildschirme unter „Mehr“ markieren „Mehr“.
+    val inMore = currentDestination != null && MORE_ROUTES.any { currentDestination.hasRoute(it) }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
             TopLevelDestination.entries.forEach { destination ->
+                val selected = currentDestination.isIn(destination) || (destination == TopLevelDestination.MORE && inMore)
                 item(
-                    selected = currentDestination.isIn(destination),
-                    onClick = { navController.navigateToTopLevel(destination) },
-                    // Nur Symbole (Beschriftungen brachen um); der Name bleibt für TalkBack als Beschreibung erhalten.
-                    icon = { Icon(imageVector = destination.icon, contentDescription = stringResource(destination.labelRes)) },
-                    label = null,
+                    selected = selected,
+                    onClick = {
+                        if (destination == TopLevelDestination.MORE && inMore) {
+                            // Erneutes Tippen auf „Mehr“ führt aus einem Bereich zurück zur Liste.
+                            navController.popBackStack(MoreRoute, inclusive = false)
+                        } else {
+                            navController.navigateToTopLevel(destination)
+                        }
+                    },
+                    // Version 32 (Design A): fünf Einträge mit Beschriftung; das Symbol selbst bleibt für TalkBack ohne Beschreibung.
+                    icon = { Icon(imageVector = destination.icon(), contentDescription = null) },
+                    label = { Text(stringResource(destination.labelRes), maxLines = 1) },
                 )
             }
         },
@@ -202,10 +220,19 @@ private fun ObelixMainScaffold(
                             currentDestination?.hasRoute(PlannedFormRoute::class) == true -> R.string.planned_form_title
                             currentDestination?.hasRoute(TechnikDetailRoute::class) == true -> R.string.nav_technik
                             currentDestination?.hasRoute(TechnikNearbyRoute::class) == true -> R.string.nearby_title
+                            currentDestination?.hasRoute(TasksRoute::class) == true -> R.string.nav_tasks
+                            currentDestination?.hasRoute(CampsitesRoute::class) == true -> R.string.nav_campsites
+                            currentDestination?.hasRoute(DocumentsRoute::class) == true -> R.string.nav_documents
+                            currentTopLevel == TopLevelDestination.DASHBOARD -> R.string.app_name
                             currentTopLevel != null -> currentTopLevel.labelRes
                             else -> R.string.app_name
                         }
-                        Text(stringResource(titleRes))
+                        // Design A: Hauptbereiche mit großem, fettem Titel; Unterbildschirme normal.
+                        if (isSubScreen) {
+                            Text(stringResource(titleRes))
+                        } else {
+                            Text(stringResource(titleRes), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        }
                     },
                     navigationIcon = {
                         if (isSubScreen) {
@@ -218,10 +245,11 @@ private fun ObelixMainScaffold(
                         }
                     },
                     actions = {
-                        if (!isSubScreen) {
-                            IconButton(onClick = { navController.navigate(SettingsRoute) { launchSingleTop = true } }) {
+                        // Design A: Zahnrad nur auf „Start“; sonst sind die Einstellungen unter „Mehr“.
+                        if (currentTopLevel == TopLevelDestination.DASHBOARD) {
+                            IconButton(onClick = { navController.navigateToMoreItem(SettingsRoute) }) {
                                 Icon(
-                                    imageVector = Icons.Filled.Settings,
+                                    imageVector = ObelixIcons.Settings,
                                     contentDescription = stringResource(R.string.action_open_settings),
                                 )
                             }

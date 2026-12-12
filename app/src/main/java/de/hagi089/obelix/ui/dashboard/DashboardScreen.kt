@@ -1,6 +1,26 @@
 package de.hagi089.obelix.ui.dashboard
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import de.hagi089.obelix.data.technik.live.BluetoothAvailability
+import de.hagi089.obelix.data.technik.live.DashboardPower
+import de.hagi089.obelix.data.technik.live.DeviceLive
+import de.hagi089.obelix.data.technik.live.LiveStatus
+import de.hagi089.obelix.data.technik.live.TechnikLiveState
+import de.hagi089.obelix.data.technik.live.TileSummaries
+import de.hagi089.obelix.ui.technik.KindIcon
+import de.hagi089.obelix.ui.technik.levelColors
+import de.hagi089.obelix.ui.technik.levelText
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,11 +55,14 @@ import de.hagi089.obelix.ui.calendar.entryDetails
 /**
  * Dashboard: Kalender, Finanzen und Zähler aus den echten Daten (Phase 11). Jede Kachel öffnet ihren Bereich.
  * Fehlende Daten werden nie als Null dargestellt: Eine nicht geladene Quelle zeigt „Nicht geladen“.
+ * Version 32 (Design A): Datum oben, Strom-Karte mit Live-Werten, Zähler zu zweit nebeneinander.
  */
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel,
+    power: DashboardPowerViewModel,
     onOpenCalendar: () -> Unit,
+    onOpenTechnik: () -> Unit,
     onOpenFinance: () -> Unit,
     onOpenPlanned: () -> Unit,
     onOpenRepairs: () -> Unit,
@@ -49,11 +72,23 @@ fun DashboardScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Beim Öffnen und nach der Rückkehr aus einem Bereich oder der App neu vom Server laden.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    // Strom-Karte: Scan nur, solange das Dashboard sichtbar ist (und Geräte eingerichtet sind).
+    val powerState by power.state.collectAsStateWithLifecycle()
+    val local by power.config.collectAsStateWithLifecycle()
+    val deviceCount = DashboardPowerViewModel.count(local)
+    LaunchedEffect(deviceCount) { power.onDeviceCount(deviceCount) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { power.onVisible() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { power.onHidden() }
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Text(
+            text = state.today.format(DATE_FORMAT),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (state.isLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         state.error?.let { error ->
             Text(
@@ -69,21 +104,93 @@ fun DashboardScreen(
             }
         }
         CalendarCard(state = state, onClick = onOpenCalendar)
+        PowerCard(state = powerState, deviceCount = deviceCount, onClick = onOpenTechnik)
         FinanceCard(state = state, onClick = onOpenFinance)
-        CounterCard(
-            title = stringResource(R.string.repair_summary_open),
-            value = state.openRepairs?.toString(),
-            hasError = state.repairs.error != null,
-            isLoading = state.isLoading,
-            onClick = onOpenRepairs,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CounterCard(
+                title = stringResource(R.string.repair_summary_open),
+                value = state.openRepairs?.toString(),
+                hasError = state.repairs.error != null,
+                isLoading = state.isLoading,
+                onClick = onOpenRepairs,
+                modifier = Modifier.weight(1f),
+            )
+            CounterCard(
+                title = stringResource(R.string.dashboard_campsites),
+                value = state.campsiteCount?.toString(),
+                hasError = state.campsites.error != null,
+                isLoading = state.isLoading,
+                onClick = onOpenCampsites,
+                modifier = Modifier.weight(1f),
+            )
+        }
         PlannedCard(state = state, onClick = onOpenPlanned)
-        CounterCard(
-            title = stringResource(R.string.dashboard_campsites),
-            value = state.campsiteCount?.toString(),
-            hasError = state.campsites.error != null,
-            isLoading = state.isLoading,
-            onClick = onOpenCampsites,
+    }
+}
+
+private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
+
+/**
+ * Strom-Karte (Version 32): bis zu drei Hauptwerte (Akkus, dann Solar …) mit den Geräte-Symbolen aus Entwurf A.
+ * Tippen öffnet „Technik“, wo Berechtigungen und alle Werte stehen.
+ */
+@Composable
+private fun PowerCard(state: TechnikLiveState, deviceCount: Int, onClick: () -> Unit) {
+    val picked = DashboardPower.pick(state.devices)
+    val alarm = picked.any { it.status == LiveStatus.LIVE && it.readout?.alarm?.isNotBlank() == true }
+    DashboardCard(
+        title = stringResource(R.string.dashboard_power_title),
+        onClick = onClick,
+        border = if (alarm) BorderStroke(2.dp, levelColors().bad) else null,
+        trailing = { if (deviceCount > 0) PowerStatus(state) },
+    ) {
+        when {
+            deviceCount == 0 -> Text(text = stringResource(R.string.dashboard_power_none), style = MaterialTheme.typography.bodyLarge)
+            picked.isEmpty() -> Text(text = stringResource(R.string.dashboard_loading), style = MaterialTheme.typography.bodyLarge)
+            else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                picked.forEach { device -> PowerValue(device, modifier = Modifier.weight(1f)) }
+                repeat(DashboardPower.MAX_VALUES - picked.size) { Spacer(modifier = Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PowerStatus(state: TechnikLiveState) {
+    val colors = levelColors()
+    val (textRes, color) = when {
+        state.availability != BluetoothAvailability.READY -> R.string.dashboard_power_not_ready to colors.warn
+        state.scanning -> R.string.live_scanning to colors.ok
+        else -> R.string.live_not_scanning to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(text = stringResource(textRes), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = color)
+}
+
+@Composable
+private fun PowerValue(device: DeviceLive, modifier: Modifier = Modifier) {
+    val hero = device.readout?.let { TileSummaries.of(it, big = false).hero }
+    val value = hero?.let { TileSummaries.valueText(it) } ?: stringResource(R.string.dashboard_power_no_value)
+    val dim = if (device.status == LiveStatus.LIVE || hero == null) 1f else 0.5f
+    val description = stringResource(R.string.dashboard_power_value_description, device.label, value)
+    Column(
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = description },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        KindIcon(device.tileKind, size = 28)
+        Text(
+            text = value,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = hero?.let { levelText(it.level) } ?: MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.alpha(dim),
+        )
+        Text(
+            text = device.label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -159,8 +266,15 @@ private fun PlannedCard(state: DashboardState, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CounterCard(title: String, value: String?, hasError: Boolean, isLoading: Boolean, onClick: () -> Unit) {
-    DashboardCard(title = title, onClick = onClick) {
+private fun CounterCard(
+    title: String,
+    value: String?,
+    hasError: Boolean,
+    isLoading: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    DashboardCard(title = title, onClick = onClick, modifier = modifier) {
         if (value == null) {
             Placeholder(hasError = hasError, isLoading = isLoading)
         } else {
@@ -170,14 +284,32 @@ private fun CounterCard(title: String, value: String?, hasError: Boolean, isLoad
 }
 
 @Composable
-private fun DashboardCard(title: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+private fun DashboardCard(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    border: BorderStroke? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    // Design A: weiße (dunkel: #171a20) Karte mit 18 dp Ecken, Titel klein und gedämpft.
+    Card(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        border = border,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+    ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                trailing?.invoke()
+            }
             content()
         }
     }

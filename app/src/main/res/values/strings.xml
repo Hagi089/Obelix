@@ -3,7 +3,8 @@
     <string name="app_name">OBELIX</string>
 
     <!-- Hauptbereiche -->
-    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_start">Start</string>
+    <string name="nav_more">Mehr</string>
     <string name="nav_calendar">Kalender</string>
     <string name="nav_technik">Technik</string>
     <string name="nav_finance">Finanzen</string>
@@ -11,6 +12,11 @@
     <string name="nav_campsites">Stellplätze</string>
     <string name="nav_documents">Dokumente</string>
     <string name="nav_settings">Einstellungen</string>
+    <!-- Design A, „Mehr“ (Version 32) -->
+    <string name="more_tasks_hint">Auffälligkeiten und Reparaturen</string>
+    <string name="more_campsites_hint">Gespeicherte Plätze mit Karte</string>
+    <string name="more_documents_hint">Fahrzeug, Versicherung, Rechnungen, Anleitungen</string>
+    <string name="more_settings_hint">Darstellung, Benachrichtigungen, Technik, Konto</string>
     <string name="action_open_settings">Einstellungen öffnen</string>
     <string name="action_back">Zurück</string>
 
@@ -467,6 +473,12 @@
     <string name="dashboard_campsites">Gespeicherte Stellplätze</string>
     <string name="dashboard_loading">Wird geladen …</string>
     <string name="dashboard_not_loaded">Nicht geladen</string>
+    <!-- Strom-Karte (Version 32) -->
+    <string name="dashboard_power_title">Strom</string>
+    <string name="dashboard_power_none">Noch keine Geräte eingerichtet.</string>
+    <string name="dashboard_power_not_ready">Bluetooth nicht bereit</string>
+    <string name="dashboard_power_no_value">–</string>
+    <string name="dashboard_power_value_description">%1$s: %2$s</string>
 
     <!-- Benachrichtigungen bei Änderungen anderer Benutzer (Version 26, Entscheidung 53) -->
     <string name="change_channel_name">Änderungen anderer Benutzer</string>

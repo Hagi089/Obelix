@@ -18,13 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.BatteryStd
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.ElectricalServices
-import androidx.compose.material.icons.filled.Power
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.hagi089.obelix.R
+import de.hagi089.obelix.ui.theme.ObelixIcons
 import de.hagi089.obelix.bluetooth.BluetoothPermissions
 import de.hagi089.obelix.data.power.Level
 import de.hagi089.obelix.data.technik.DeviceKind
@@ -107,13 +101,13 @@ internal fun levelBackground(level: Level): Color? {
     }
 }
 
+/** Geräte-Symbole wie im Entwurf A (Version 32, Wunsch des Benutzers); bis Version 31 Material-Symbole. */
 internal fun kindIcon(kind: TileKind): ImageVector = when (kind) {
-    TileKind.BATTERY -> Icons.Filled.BatteryStd
-    TileKind.LITHIUM -> Icons.Filled.BatteryChargingFull
-    TileKind.SOLAR -> Icons.Filled.WbSunny
-    TileKind.CHARGER -> Icons.Filled.Power
-    TileKind.SOCKET -> Icons.Filled.ElectricalServices
-    TileKind.DEVICE -> Icons.Filled.Bluetooth
+    TileKind.BATTERY, TileKind.LITHIUM -> ObelixIcons.Battery
+    TileKind.SOLAR -> ObelixIcons.Solar
+    TileKind.CHARGER -> ObelixIcons.Charger
+    TileKind.SOCKET -> ObelixIcons.Socket
+    TileKind.DEVICE -> ObelixIcons.Device
 }
 
 @Composable
@@ -123,9 +117,12 @@ internal fun KindIcon(kind: TileKind, size: Int = 32) {
         modifier = Modifier.size(size.dp).clip(RoundedCornerShape(12.dp)).background(colors.soft),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = kindIcon(kind), contentDescription = null, tint = colors.strong, modifier = Modifier.size((size * 0.6f).dp))
+        Icon(imageVector = kindIcon(kind), contentDescription = null, tint = colors.strong, modifier = Modifier.size(iconSize(size).dp))
     }
 }
+
+/** Symbolgröße in der Fläche: Entwurf A zeigt 20 dp in 32 und 36 dp; sonst gut die Hälfte der Fläche. */
+internal fun iconSize(box: Int): Int = if (box in 32..36) 20 else (box * 0.56f).toInt()
 
 /** Balken für Prozentwerte (Ladezustand). */
 @Composable

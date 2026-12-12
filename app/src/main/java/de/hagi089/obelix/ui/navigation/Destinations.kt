@@ -1,16 +1,10 @@
 package de.hagi089.obelix.ui.navigation
 
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Euro
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.ui.graphics.vector.ImageVector
 import de.hagi089.obelix.R
+import de.hagi089.obelix.ui.theme.ObelixIcons
+import kotlin.reflect.KClass
 import kotlinx.serialization.Serializable
 
 // Typsichere Routen (Navigation Compose)
@@ -24,6 +18,9 @@ import kotlinx.serialization.Serializable
 @Serializable data class DocumentFormRoute(val documentId: String? = null)
 @Serializable data class DocumentViewRoute(val fileId: String, val name: String, val contentType: String, val sizeBytes: Long)
 @Serializable data object SettingsRoute
+
+/** „Mehr“ (Version 32): Liste mit Aufgaben, Stellplätzen, Dokumenten und Einstellungen. */
+@Serializable data object MoreRoute
 
 /** Formular für eine Buchung; bookingId = null legt eine neue an. */
 @Serializable data class BookingFormRoute(val bookingId: String? = null)
@@ -59,19 +56,35 @@ import kotlinx.serialization.Serializable
 @Serializable data object ImportRoute
 
 /**
- * Die Hauptbereiche der Navigationsleiste (Entscheidung vom 30.09.2026). Version 31: „Technik“ nach dem Kalender
- * (Reihenfolge wie Entwurf A); die Leiste mit „Mehr“ folgt in Thread 4 (Version 32).
+ * Die Hauptbereiche der Navigationsleiste, Design A (Version 32): Start, Kalender, Technik, Finanzen, Mehr.
+ * Aufgaben, Stellplätze, Dokumente und Einstellungen liegen unter „Mehr“ (siehe [MORE_ROUTES]).
+ * Bis Version 31 waren es sieben Symbole ohne Beschriftung (Aufgaben, Stellplätze, Dokumente direkt in der Leiste).
  */
 enum class TopLevelDestination(
     val route: Any,
-    val icon: ImageVector,
+    val icon: () -> ImageVector,
     @param:StringRes val labelRes: Int,
 ) {
-    DASHBOARD(DashboardRoute, Icons.Filled.Dashboard, R.string.nav_dashboard),
-    CALENDAR(CalendarRoute, Icons.Filled.CalendarMonth, R.string.nav_calendar),
-    TECHNIK(TechnikRoute, Icons.Filled.Bolt, R.string.nav_technik),
-    FINANCE(FinanceRoute, Icons.Filled.Euro, R.string.nav_finance),
-    TASKS(TasksRoute, Icons.Filled.Build, R.string.nav_tasks),
-    CAMPSITES(CampsitesRoute, Icons.Filled.Place, R.string.nav_campsites),
-    DOCUMENTS(DocumentsRoute, Icons.Filled.Description, R.string.nav_documents),
+    DASHBOARD(DashboardRoute, { ObelixIcons.Start }, R.string.nav_start),
+    CALENDAR(CalendarRoute, { ObelixIcons.Calendar }, R.string.nav_calendar),
+    TECHNIK(TechnikRoute, { ObelixIcons.Technik }, R.string.nav_technik),
+    FINANCE(FinanceRoute, { ObelixIcons.Finance }, R.string.nav_finance),
+    MORE(MoreRoute, { ObelixIcons.More }, R.string.nav_more),
 }
+
+/**
+ * Bildschirme, die zu „Mehr“ gehören: In der Leiste ist dann „Mehr“ markiert, und erneutes Tippen auf „Mehr“
+ * führt zur Liste zurück. Formulare der Bereiche zählen dazu.
+ */
+val MORE_ROUTES: Set<KClass<*>> = setOf(
+    MoreRoute::class,
+    TasksRoute::class,
+    RepairFormRoute::class,
+    CampsitesRoute::class,
+    CampsiteFormRoute::class,
+    DocumentsRoute::class,
+    DocumentFormRoute::class,
+    DocumentViewRoute::class,
+    SettingsRoute::class,
+    ImportRoute::class,
+)
