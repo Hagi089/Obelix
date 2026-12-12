@@ -46,7 +46,7 @@ object Sem6000 {
 
     /**
      * [newHardware]: Längenbyte war um 2 zu klein. [loose]: trotz falscher Prüfsumme angenommen (nur
-     * Jahresverlauf, siehe [Assembler]).
+     * Tages- und Jahresverlauf, siehe [Assembler]).
      */
     class Frame(val cmd: Int, val sub: Int, val data: ByteArray, val newHardware: Boolean, val loose: Boolean)
 
@@ -83,9 +83,11 @@ object Sem6000 {
                 }
                 // Prüfsumme passt (noch) nicht und es fehlen Bytes für die +2-Variante: auf die nächste Meldung warten.
                 if (hit == 0 && buffer.size < need + 2) break
-                // Jahresverlauf (0C): Das Gerät des Benutzers schickt hier eine falsche Prüfsumme. Angenommen wird
-                // er nur bei passender Länge (48 Datenbyte) und Endmarke FF FF direkt dahinter.
-                val loose = hit == 0 && buffer[2] == CMD_YEAR && buffer[1] == 0x33 &&
+                // Tages- (0A) und Jahresverlauf (0C): Das Gerät rechnet einen nicht mitgeschickten Wert in die
+                // Prüfsumme ein (herausfallende Stunde bzw. Monat), sie stimmt dann nicht. Angenommen wird der Rahmen
+                // nur bei passender Länge (48 Datenbyte) und Endmarke FF FF direkt dahinter. Messwerte und Anmeldung
+                // mit falscher Prüfsumme werden weiter verworfen.
+                val loose = hit == 0 && (buffer[2] == CMD_DAY || buffer[2] == CMD_YEAR) && buffer[1] == 0x33 &&
                     buffer.size >= need + 2 && buffer[need] == 0xFF && buffer[need + 1] == 0xFF
                 if (loose) hit = need
                 if (hit != 0) {
@@ -142,11 +144,18 @@ object Sem6000 {
         )
     }
 
-    /** 24 Werte je 2 Byte in Wh, ältester zuerst. Heute = die letzten ([hourNow] + 1) Werte, [hourNow] 0 bis 23. */
+    /** Mehr als 4000 Wh in einer Stunde sind unmöglich (höchstens 3680 W): dann ist die ganze Antwort unbrauchbar. */
+    const val MAX_HOUR_WH = 4000
+
+    /**
+     * 24 Werte je 2 Byte in Wh, ältester zuerst. Heute = die letzten ([hourNow] + 1) Werte, [hourNow] 0 bis 23.
+     * Null, wenn ein Stundenwert über [MAX_HOUR_WH] liegt.
+     */
     fun decodeDay(d: ByteArray, hourNow: Int): Day? {
         if (d.size < 48) return null
         val start = d.size - 48
         val hours = List(24) { (d.u(start + 2 * it) shl 8) or d.u(start + 2 * it + 1) }
+        if (hours.any { it > MAX_HOUR_WH }) return null
         return Day(hours, hours.takeLast(hourNow.coerceIn(0, 23) + 1).sum())
     }
 
