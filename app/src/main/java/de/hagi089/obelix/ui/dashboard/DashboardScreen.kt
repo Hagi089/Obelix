@@ -81,11 +81,21 @@ import de.hagi089.obelix.ui.technik.levelColors
 import de.hagi089.obelix.ui.technik.levelText
 import de.hagi089.obelix.ui.theme.ObelixIcons
 import de.hagi089.obelix.ui.theme.ObelixTheme
+import de.hagi089.obelix.data.calendar.CALENDAR_COLLECTION
+import de.hagi089.obelix.data.campsites.CAMPSITES_COLLECTION
+import de.hagi089.obelix.data.dashboard.RecentAction
+import de.hagi089.obelix.data.dashboard.RecentChange
+import de.hagi089.obelix.data.documents.DOCUMENTS_COLLECTION
+import de.hagi089.obelix.data.finance.BOOKINGS_COLLECTION
+import de.hagi089.obelix.data.finance.PLANNED_COLLECTION
+import de.hagi089.obelix.data.notifications.Stamp
+import de.hagi089.obelix.data.repairs.REPAIRS_COLLECTION
+import de.hagi089.obelix.ui.components.IconBox
+import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.delay
 
 /**
  * Start (Dashboard): Kalender, Finanzen, Aufgaben, Stellplätze, Technik und geplante Ausgaben aus den echten Daten
@@ -94,7 +104,7 @@ import kotlinx.coroutines.delay
  *
  * Version 33 (Mockup des Benutzers): Begrüßung mit Foto, Karten mit Kopf (Symbolfeld, Titel) und Knopf „Alle … →“,
  * Raster mit 1 Spalte am Handy, 2 ab 600 dp, 3 ab 1100 dp, Hintergrund oben dunkelblau mit Verlauf (360 dp) zu
- * Hellblau. Neu: Karte „Heute“ (Datum, Uhrzeit), die nächsten 3 Termine, Liste offener Aufgaben.
+ * Hellblau. Neu: die nächsten 3 Termine, Liste offener Aufgaben; Version 35: Karte „Letzte Änderungen“ statt Uhrzeit.
  */
 @Composable
 fun DashboardScreen(
@@ -108,6 +118,7 @@ fun DashboardScreen(
     onOpenRepairs: () -> Unit,
     onOpenRepair: (String) -> Unit,
     onOpenCampsites: () -> Unit,
+    onOpenRecent: (RecentChange) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -154,7 +165,7 @@ fun DashboardScreen(
                     }
                 }
                 val cells = listOf<GridCell>(
-                    GridCell(1) { TodayCard(state.today, it) },
+                    GridCell(1) { RecentCard(state, onOpenRecent, it) },
                     GridCell(1) { CalendarCard(state, onOpenCalendar, it) },
                     GridCell(1) { FinanceCard(state, onOpenFinance, it) },
                     GridCell(1) { TasksCard(state, onOpenRepairs, onOpenRepair, it) },
@@ -206,22 +217,81 @@ private fun CardGrid(columns: Int, cells: List<GridCell>, gap: Dp) {
 
 private val TODAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d. MMM yyyy", Locale.GERMAN)
 private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN)
+private val DAY_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm", Locale.GERMAN)
 private val MONTH_SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM", Locale.GERMAN)
 
-/** Karte „Heute“: Datum und Uhrzeit (jede Minute neu). Das Wetter aus dem Mockup entfällt (Entscheidung des Benutzers). */
+/**
+ * Karte „Letzte Änderungen“ (Version 35, Wunsch des Benutzers; ersetzt die Uhrzeit der Karte „Heute“): die letzten
+ * 5 angelegten oder geänderten Einträge aus Kalender, Finanzen, geplanten Ausgaben, Aufgaben, Stellplätzen und
+ * Dokumenten, von allen Benutzern. Antippen einer Zeile öffnet genau diesen Eintrag.
+ */
 @Composable
-private fun TodayCard(today: LocalDate, modifier: Modifier) {
-    var now by remember { mutableStateOf(LocalTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = LocalTime.now()
-            delay(60_000L - (System.currentTimeMillis() % 60_000L))
+private fun RecentCard(state: DashboardState, onOpen: (RecentChange) -> Unit, modifier: Modifier) {
+    val changes = state.recentChanges
+    DesignCard(modifier = modifier) {
+        CardHead(icon = ObelixIcons.Clock, title = stringResource(R.string.dashboard_recent_title)) {
+            HeadTrailing(state.today.format(TODAY_FORMAT))
+        }
+        when {
+            changes == null -> Placeholder(hasError = state.recent.error != null, isLoading = state.isLoading)
+            changes.isEmpty() -> Text(text = stringResource(R.string.dashboard_recent_none), style = MaterialTheme.typography.bodyLarge)
+            else -> changes.forEach { change -> RecentRow(change, state, onClick = { onOpen(change) }) }
         }
     }
-    DesignCard(modifier = modifier) {
-        CardHead(icon = ObelixIcons.Clock, title = stringResource(R.string.dashboard_today)) { HeadTrailing(today.format(TODAY_FORMAT)) }
-        Text(text = now.format(TIME_FORMAT), fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
-        Text(text = stringResource(R.string.dashboard_today_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun RecentRow(change: RecentChange, state: DashboardState, onClick: () -> Unit) {
+    val name = state.userName(change.uid) ?: stringResource(R.string.dashboard_recent_someone)
+    val area = stringResource(recentAreaLabel(change.collection))
+    val verb = stringResource(if (change.action == RecentAction.CREATED) R.string.dashboard_recent_created else R.string.dashboard_recent_updated)
+    val text = change.title
+        ?.let { stringResource(R.string.dashboard_recent_line, name, area, it, verb) }
+        ?: stringResource(R.string.dashboard_recent_line_untitled, name, area, verb)
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        IconBox(recentAreaIcon(change.collection), size = 32)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = recentTime(change.at, state.today),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun recentAreaLabel(collection: String): Int = when (collection) {
+    CALENDAR_COLLECTION -> R.string.nav_calendar
+    BOOKINGS_COLLECTION -> R.string.nav_finance
+    PLANNED_COLLECTION -> R.string.planned_title
+    REPAIRS_COLLECTION -> R.string.nav_tasks
+    CAMPSITES_COLLECTION -> R.string.nav_campsites
+    else -> R.string.nav_documents
+}
+
+private fun recentAreaIcon(collection: String) = when (collection) {
+    CALENDAR_COLLECTION -> ObelixIcons.Calendar
+    BOOKINGS_COLLECTION -> ObelixIcons.Finance
+    PLANNED_COLLECTION -> ObelixIcons.Cart
+    REPAIRS_COLLECTION -> ObelixIcons.Tasks
+    CAMPSITES_COLLECTION -> ObelixIcons.Campsites
+    else -> ObelixIcons.Documents
+}
+
+/** „heute, 14:03“, „gestern, 09:15“ oder „10.12.2026, 18:40“ (Gerätezeitzone). */
+@Composable
+private fun recentTime(at: Stamp, today: LocalDate): String {
+    val time = Instant.ofEpochSecond(at.seconds).atZone(ZoneId.systemDefault())
+    val clock = time.format(TIME_FORMAT)
+    return when (time.toLocalDate()) {
+        today -> stringResource(R.string.dashboard_recent_today, clock)
+        today.minusDays(1) -> stringResource(R.string.dashboard_recent_yesterday, clock)
+        else -> time.format(DAY_TIME_FORMAT)
     }
 }
 

@@ -16,6 +16,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import de.hagi089.obelix.AppContainer
 import de.hagi089.obelix.R
+import de.hagi089.obelix.data.calendar.CALENDAR_COLLECTION
+import de.hagi089.obelix.data.campsites.CAMPSITES_COLLECTION
+import de.hagi089.obelix.data.dashboard.RecentChange
+import de.hagi089.obelix.data.documents.DOCUMENTS_COLLECTION
+import de.hagi089.obelix.data.finance.BOOKINGS_COLLECTION
+import de.hagi089.obelix.data.finance.PLANNED_COLLECTION
+import de.hagi089.obelix.data.repairs.REPAIRS_COLLECTION
 import de.hagi089.obelix.data.auth.AuthUser
 import de.hagi089.obelix.data.files.FileRef
 import de.hagi089.obelix.data.notifications.ChangeArea
@@ -92,6 +99,7 @@ fun ObelixNavHost(
                             planned = container.plannedExpenseRepository,
                             campsites = container.campsiteRepository,
                             users = container.userRepository,
+                            recent = container.recentChangesSource,
                         )
                     }
                 },
@@ -117,6 +125,8 @@ fun ObelixNavHost(
                     navController.navigate(RepairFormRoute(repairId = id))
                 },
                 onOpenCampsites = { navController.navigateToMoreItem(CampsitesRoute) },
+                // Version 35: Zeile der Karte „Letzte Änderungen“ öffnet genau diesen Eintrag (Zurück → Bereich).
+                onOpenRecent = { change -> navController.openRecent(change) },
             )
         }
         composable<MoreRoute> {
@@ -448,6 +458,40 @@ fun NavHostController.navigateToMoreItem(route: Any) {
     navigateToTopLevel(TopLevelDestination.MORE)
     popBackStack(MoreRoute, inclusive = false)
     navigate(route) { launchSingleTop = true }
+}
+
+/**
+ * Öffnet den Eintrag einer Zeile von „Letzte Änderungen“ (Version 35) in seinem Formular. Darunter liegt der Bereich,
+ * sodass Zurück zur Liste führt (Kalender, Finanzen direkt; Aufgaben, Stellplätze, Dokumente unter „Mehr“).
+ */
+fun NavHostController.openRecent(change: RecentChange) {
+    when (change.collection) {
+        CALENDAR_COLLECTION -> {
+            navigateToTopLevel(TopLevelDestination.CALENDAR)
+            navigate(CalendarFormRoute(entryId = change.id))
+        }
+        BOOKINGS_COLLECTION -> {
+            navigateToTopLevel(TopLevelDestination.FINANCE)
+            navigate(BookingFormRoute(bookingId = change.id))
+        }
+        PLANNED_COLLECTION -> {
+            navigateToTopLevel(TopLevelDestination.FINANCE)
+            navigate(PlannedListRoute)
+            navigate(PlannedFormRoute(plannedId = change.id))
+        }
+        REPAIRS_COLLECTION -> {
+            navigateToMoreItem(TasksRoute)
+            navigate(RepairFormRoute(repairId = change.id))
+        }
+        CAMPSITES_COLLECTION -> {
+            navigateToMoreItem(CampsitesRoute)
+            navigate(CampsiteFormRoute(campsiteId = change.id))
+        }
+        DOCUMENTS_COLLECTION -> {
+            navigateToMoreItem(DocumentsRoute)
+            navigate(DocumentFormRoute(documentId = change.id))
+        }
+    }
 }
 
 /** Wechselt zwischen Hauptbereichen, ohne den Back-Stack aufzublähen. */

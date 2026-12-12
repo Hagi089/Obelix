@@ -617,8 +617,15 @@
     <string name="hero_greeting">Hallo %1$s 👋</string>
     <string name="hero_greeting_plain">Hallo 👋</string>
     <string name="hero_subtitle">Alles rund um Reisen, Finanzen, Technik und Organisation.</string>
-    <string name="dashboard_today">Heute</string>
-    <string name="dashboard_today_hint">Dein Tag auf einen Blick</string>
+    <string name="dashboard_recent_title">Letzte Änderungen</string>
+    <string name="dashboard_recent_none">Noch keine Änderungen.</string>
+    <string name="dashboard_recent_someone">Jemand</string>
+    <string name="dashboard_recent_created">eingetragen</string>
+    <string name="dashboard_recent_updated">geändert</string>
+    <string name="dashboard_recent_line">%1$s hat unter %2$s „%3$s“ %4$s</string>
+    <string name="dashboard_recent_line_untitled">%1$s hat etwas unter %2$s %3$s</string>
+    <string name="dashboard_recent_today">heute, %1$s</string>
+    <string name="dashboard_recent_yesterday">gestern, %1$s</string>
     <string name="dashboard_next_entries">Nächste Termine</string>
     <string name="dashboard_upcoming">Demnächst</string>
     <string name="dashboard_all_entries">Alle Termine</string>

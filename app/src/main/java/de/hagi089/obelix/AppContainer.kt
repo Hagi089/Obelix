@@ -74,6 +74,11 @@ class AppContainer(context: Context) {
     val repairRepository: RepairRepository by lazy { FirestoreRepairRepository(firestore) }
     val userRepository: UserRepository by lazy { FirestoreUserRepository(firestore) }
 
+    /** Version 35: Dashboard-Karte „Letzte Änderungen“ (nur lesen). */
+    val recentChangesSource: de.hagi089.obelix.data.dashboard.RecentChangesSource by lazy {
+        de.hagi089.obelix.data.dashboard.FirestoreRecentChangesSource(firestore)
+    }
+
     /** Dateiablage (Belege; später Stellplatzfotos und Dokumente). */
     val fileStore: FileStore by lazy { FirestoreFileStore(firestore) }
 

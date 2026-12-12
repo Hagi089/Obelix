@@ -11,6 +11,10 @@ import de.hagi089.obelix.data.calendar.PersonColors
 import de.hagi089.obelix.data.campsites.Campsite
 import de.hagi089.obelix.data.campsites.CampsiteRepository
 import de.hagi089.obelix.data.dashboard.DashboardLogic
+import de.hagi089.obelix.data.dashboard.RecentChange
+import de.hagi089.obelix.data.dashboard.RecentChanges
+import de.hagi089.obelix.data.dashboard.RecentChangesSource
+import de.hagi089.obelix.data.dashboard.RecentRecord
 import de.hagi089.obelix.data.finance.Booking
 import de.hagi089.obelix.data.finance.FinanceCalculator
 import de.hagi089.obelix.data.finance.FinanceRepository
@@ -60,6 +64,11 @@ data class DashboardState(
      * Kalender). Fehlt sie, bleiben die Farbpunkte weg; sie zählt deshalb nicht zu [error].
      */
     val users: List<UserProfile>? = null,
+    /**
+     * Version 35: Karte „Letzte Änderungen“. Eigene Quelle wie die übrigen (nie leer statt Fehler), zählt aber nicht zu
+     * [error]: Scheitert nur diese Abfrage, zeigt die Karte „Nicht geladen“ und die übrigen Karten bleiben ohne Meldung.
+     */
+    val recent: Source<List<RecentRecord>> = Source(),
 ) {
     /** Erster Fehler des letzten Ladens; null, wenn alle Quellen zuletzt erfolgreich waren. */
     val error: AppError? get() =
@@ -85,6 +94,10 @@ data class DashboardState(
     // Zähler
     val openRepairs: Int? get() = repairs.value?.let(RepairLogic::openCount)
     val openRepairsPreview: List<Repair>? get() = repairs.value?.let { DashboardLogic.openRepairsPreview(it) }
+    val recentChanges: List<RecentChange>? get() = recent.value?.let { RecentChanges.latest(it) }
+
+    /** Anzeigename je Benutzerkennung (für „<Name> hat …“); null ohne Benutzerliste. */
+    fun userName(uid: String?): String? = uid?.let { id -> users?.firstOrNull { it.uid == id }?.displayName }
     val plannedSummary: PlannedSummary? get() = planned.value?.let(PlannedCalculator::summarize)
     val campsiteCount: Int? get() = campsites.value?.size
 }
@@ -103,6 +116,8 @@ class DashboardViewModel(
     private val clock: () -> LocalDate = { LocalDate.now() },
     /** Version 33: nur für die Personenfarben (optional, damit bestehende Tests unverändert bleiben). */
     private val users: UserRepository? = null,
+    /** Version 35: Quelle der Karte „Letzte Änderungen“ (optional, damit bestehende Tests unverändert bleiben). */
+    private val recent: RecentChangesSource? = null,
     /** Nur für Tests: ein eigener Bereich statt [viewModelScope] (der braucht auf der JVM den Android-Hauptthread). */
     scopeOverride: CoroutineScope? = null,
 ) : ViewModel() {
@@ -126,12 +141,14 @@ class DashboardViewModel(
                 val p = async { planned.loadAll() }
                 val s = async { campsites.loadAll() }
                 val u = async { users?.loadUsers() }
+                val rc = async { recent?.loadLatest(RecentChanges.LIMIT) }
                 val bookings = b.await()
                 val entries = c.await()
                 val repairList = r.await()
                 val plans = p.await()
                 val sites = s.await()
                 val people = u.await()?.getOrNull()
+                val recentResult = rc.await()
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -142,6 +159,7 @@ class DashboardViewModel(
                         campsites = it.campsites.after(sites),
                         // Ohne Benutzerliste bleibt die zuletzt geladene stehen (wie im Kalender).
                         users = people ?: it.users,
+                        recent = recentResult?.let { r -> it.recent.after(r) } ?: it.recent,
                     )
                 }
             }

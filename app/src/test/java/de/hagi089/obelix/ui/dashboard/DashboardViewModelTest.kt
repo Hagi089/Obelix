@@ -6,6 +6,10 @@ import de.hagi089.obelix.data.calendar.CalendarEntry
 import de.hagi089.obelix.data.calendar.CalendarInput
 import de.hagi089.obelix.data.calendar.CalendarRepository
 import de.hagi089.obelix.data.calendar.PersonColors
+import de.hagi089.obelix.data.dashboard.RecentChanges
+import de.hagi089.obelix.data.dashboard.RecentChangesSource
+import de.hagi089.obelix.data.dashboard.RecentRecord
+import de.hagi089.obelix.data.notifications.Stamp
 import de.hagi089.obelix.data.campsites.Campsite
 import de.hagi089.obelix.data.campsites.CampsiteInput
 import de.hagi089.obelix.data.campsites.CampsiteRepository
@@ -375,4 +379,48 @@ class DashboardViewModelTest {
         assertEquals(listOf("1"), vm.state.value.openRepairsPreview?.map { it.id })
         assertEquals(1, vm.state.value.openRepairs)
     }
+
+    // ---- A-80 (Version 35): Karte „Letzte Änderungen“ ----
+
+    private class FakeRecent(val result: Result<List<RecentRecord>>) : RecentChangesSource {
+        var asked = 0
+        override suspend fun loadLatest(perCollection: Int): Result<List<RecentRecord>> { asked = perCollection; return result }
+    }
+
+    private fun viewModelWithRecent(recent: FakeRecent, users: FakeUsers? = null) = DashboardViewModel(
+        finance = FakeFinance(Result.success(emptyList())),
+        calendar = FakeCalendar(Result.success(emptyList())),
+        repairs = FakeRepairs(Result.success(emptyList())),
+        planned = FakePlanned(Result.success(emptyList())),
+        campsites = FakeCampsites(Result.success(emptyList())),
+        clock = { today },
+        users = users,
+        recent = recent,
+        scopeOverride = CoroutineScope(Dispatchers.Unconfined),
+    )
+
+    @Test
+    fun letzteAenderungen_geladen_mitNamen() {
+        val record = RecentRecord("transactions", "b1", "Gas", Stamp(100, 0), "u1", null, null)
+        val recent = FakeRecent(Result.success(listOf(record)))
+        val vm = viewModelWithRecent(recent, FakeUsers(Result.success(listOf(UserProfile("u1", "Eins", Role.ADMIN)))))
+        assertNull(vm.state.value.recentChanges)
+        vm.refresh()
+        val s = vm.state.value
+        assertEquals(listOf("b1"), s.recentChanges?.map { it.id })
+        assertEquals("Eins", s.userName("u1"))
+        assertNull(s.userName("unbekannt"))
+        assertEquals(RecentChanges.LIMIT, recent.asked)
+    }
+
+    @Test
+    fun letzteAenderungen_fehler_keineZeilen_undKeinGesamtfehler() {
+        val vm = viewModelWithRecent(FakeRecent(failure()))
+        vm.refresh()
+        val s = vm.state.value
+        assertNull(s.recentChanges)
+        assertEquals(AppError.NETWORK, s.recent.error)
+        assertNull(s.error)
+    }
 }
+
