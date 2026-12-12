@@ -280,7 +280,7 @@ Für offene Punkte gelten bis zur Antwort des Benutzers die Vorschläge.
 ## 7. Prompt für den nächsten Chat
 
 ```text
-Wir arbeiten am Projekt OBELIX (native Android-App für das gemeinsame Familien-Wohnmobil). Das GitHub-Repository heißt Obelix (Hagi089/Obelix, Branch main). Bitte binde es ein und lies zuerst docs/UEBERGABE.md (besonders Abschnitt 3q), danach docs/PROJEKTPLAN.md, docs/TESTFAELLE.md und im Claude-Projekt das Dokument "Anforderungen".
+Wir arbeiten am Projekt OBELIX (native Android-App für das gemeinsame Familien-Wohnmobil). Das GitHub-Repository heißt Obelix (Hagi089/Obelix, Branch main). Bitte binde es ein und lies zuerst docs/UEBERGABE.md (besonders Abschnitt 3r, dazu 3q), danach docs/PROJEKTPLAN.md, docs/TESTFAELLE.md und im Claude-Projekt das Dokument "Anforderungen".
 
 Stand: Version 30 (Technik Thread 2: Geräte und Schlüssel, Entscheidung 55, Abschnitt 3r; 472 Unit-Tests, 127 Regel-Tests; Regeländerung technik/config). Gerätetest G18 offen. Nächster Schritt laut Projekt-Dokument claude/Technik-Plan: Thread 3 (Version 31) Technik-Oberfläche.
 
