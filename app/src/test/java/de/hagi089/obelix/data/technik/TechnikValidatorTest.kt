@@ -86,16 +86,21 @@ class TechnikValidatorTest {
         assertTrue(TechnikLimits.validId(newDeviceId { "ABC-def" }))
     }
 
-    /** Die Grenzen stehen auch in firebase/firestore.rules (validTechnikDevice); beide müssen gleich bleiben. */
+    /**
+     * Die Regeln prüfen den Aufbau (erlaubte und Pflichtfelder, höchstens 12 Geräte); die Formate prüft nur die App
+     * (Grenze von 1000 Ausdrücken je Anfrage). Felder und Höchstzahl müssen in beiden gleich bleiben.
+     */
     @Test
-    fun rulesUseTheSameLimits() {
+    fun rulesUseTheSameFieldsAndLimit() {
         val file = listOf("../firebase/firestore.rules", "firebase/firestore.rules").map(::File).first { it.exists() }
         val rules = file.readText()
+        val allFields = FirestoreTechnikRepository.toMap(victron().copy(pin = "0000", address = "AA:BB:CC:DD:EE:FF")).keys
         for (fragment in listOf(
-            "'^[0-9a-f]{32}\$'", "'^[0-9]{4}\$'", "'^([0-9A-F]{2}:){5}[0-9A-F]{2}\$'", "'^[a-z0-9-]+\$'",
-            "validText(d.bleName, ${TechnikLimits.MAX_BLE_NAME})", "validText(d.label, ${TechnikLimits.MAX_LABEL})",
-            "d.id.size() <= ${TechnikLimits.MAX_ID}", "d.devices.size() <= ${TechnikLimits.MAX_DEVICES}",
-            "technikDeviceAt(d.devices, ${TechnikLimits.MAX_DEVICES - 1})", "match /$TECHNIK_COLLECTION/$TECHNIK_CONFIG_DOC",
+            "hasOnly([${allFields.joinToString { "'$it'" }}])",
+            "hasAll([${FirestoreTechnikRepository.toMap(bms()).keys.joinToString { "'$it'" }}])",
+            "d.devices.size() <= ${TechnikLimits.MAX_DEVICES}",
+            "technikDeviceAt(d.devices, ${TechnikLimits.MAX_DEVICES - 1})",
+            "match /$TECHNIK_COLLECTION/$TECHNIK_CONFIG_DOC",
         )) {
             assertTrue("In den Regeln fehlt: $fragment", rules.contains(fragment))
         }

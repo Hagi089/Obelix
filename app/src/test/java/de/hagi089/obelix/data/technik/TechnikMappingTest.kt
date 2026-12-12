@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Schreib- und Leseform in Firestore (muss zu validTechnikDevice in den Regeln passen, siehe R-14). */
+/** Schreib- und Leseform in Firestore (Felder wie technikDeviceAt in den Regeln, siehe R-14). */
 class TechnikMappingTest {
 
     @Test

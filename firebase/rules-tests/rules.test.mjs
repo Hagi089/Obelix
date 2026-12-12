@@ -1978,59 +1978,48 @@ describe('R-14 Technik: Geräte und Schlüssel (technik/config)', () => {
     await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin')));
   });
 
-  it('R-14e Art und Schlüssel/PIN passen zusammen', async () => {
-    const db = as('admin');
-    const withDevice = (d) => techConfig('admin', { devices: [d] });
-    const victron = { id: 'v1', bleName: 'SmartSolar', label: 'Solar', kind: 'VICTRON', key: TEST_KEY };
-    await assertSucceeds(setDoc(doc(db, 'technik/config'), withDevice(victron)));
-    const { key, ...victronWithoutKey } = victron;
-    await assertFails(setDoc(doc(db, 'technik/config'), withDevice(victronWithoutKey)));
-    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ ...victron, pin: '1234' })));
-    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ id: 'b1', bleName: 'DP04', label: 'Akku', kind: 'BMS', key: TEST_KEY })));
-    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ id: 'b1', bleName: 'DP04', label: 'Akku', kind: 'BMS', pin: '1234' })));
-    await assertSucceeds(setDoc(doc(db, 'technik/config'), withDevice({ id: 's1', bleName: 'Voltcraft', label: 'Stecker', kind: 'SEM' })));
-    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ id: 's1', bleName: 'Voltcraft', label: 'Stecker', kind: 'SEM', key: TEST_KEY })));
-    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ ...victron, kind: 'SWITCH' })));
-  });
-
-  it('R-14f Formate: Schlüssel, PIN, MAC, ID, Namen, unbekannte Felder', async () => {
+  it('R-14e Aufbau je Gerät: Pflichtfelder vorhanden, keine fremden Felder, nur Objekte', async () => {
     const db = as('admin');
     const withDevice = (d) => techConfig('admin', { devices: [d] });
     const v = { id: 'v1', bleName: 'SmartSolar', label: 'Solar', kind: 'VICTRON', key: TEST_KEY };
-    const sem = { id: 's1', bleName: 'Voltcraft', label: 'Stecker', kind: 'SEM' };
-    for (const bad of [
-      { ...v, key: TEST_KEY.toUpperCase() },
-      { ...v, key: TEST_KEY.slice(0, 31) },
-      { ...v, key: TEST_KEY + '0' },
-      { ...v, key: 'zz23456789abcdef0123456789abcdef' },
-      { ...sem, pin: '123' },
-      { ...sem, pin: '12a4' },
-      { ...sem, pin: 1234 },
-      { ...v, address: 'aa:bb:cc:dd:ee:ff' },
-      { ...v, address: 'AA-BB-CC-DD-EE-FF' },
-      { ...v, id: 'Grossbuchstabe' },
-      { ...v, id: '' },
-      { ...v, id: 'x'.repeat(41) },
-      { ...v, bleName: '' },
-      { ...v, bleName: 'n'.repeat(61) },
-      { ...v, label: '' },
-      { ...v, label: 'l'.repeat(41) },
-      { ...v, extra: 1 },
-      'kein Objekt',
-    ]) {
-      await assertFails(setDoc(doc(db, 'technik/config'), withDevice(bad)));
+    await assertSucceeds(setDoc(doc(db, 'technik/config'), withDevice(v)));
+    for (const field of ['id', 'bleName', 'label', 'kind']) {
+      const { [field]: _, ...missing } = v;
+      await assertFails(setDoc(doc(db, 'technik/config'), withDevice(missing)));
     }
-    await assertSucceeds(setDoc(doc(db, 'technik/config'), withDevice({ ...v, address: 'AA:BB:CC:DD:EE:FF', id: 'x'.repeat(40), label: 'l'.repeat(40), bleName: 'n'.repeat(60) })));
-    await assertSucceeds(setDoc(doc(db, 'technik/config'), withDevice({ ...sem, pin: '0815' })));
+    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ ...v, extra: 1 })));
+    await assertFails(setDoc(doc(db, 'technik/config'), withDevice({ ...v, schalten: true })));
+    await assertFails(setDoc(doc(db, 'technik/config'), withDevice('kein Objekt')));
+    await assertFails(setDoc(doc(db, 'technik/config'), withDevice(42)));
   });
 
-  it('R-14g höchstens 12 Geräte; jedes Gerät wird geprüft, auch das letzte', async () => {
+  it('R-14f optionale Felder key, pin, address erlaubt (Formate prüft die App, A-62/A-68)', async () => {
     const db = as('admin');
-    const many = (n) => Array.from({ length: n }, (_, i) => ({ id: `d${i}`, bleName: `Gerät ${i}`, label: `G${i}`, kind: 'VICTRON', key: TEST_KEY }));
+    const devices = [
+      { id: 'v1', bleName: 'SmartSolar', label: 'Solar', kind: 'VICTRON', key: TEST_KEY, address: 'AA:BB:CC:DD:EE:FF' },
+      { id: 'b1', bleName: 'DP04S007L4S100A', label: 'Lithium', kind: 'BMS' },
+      { id: 's1', bleName: 'Voltcraft', label: 'Stecker', kind: 'SEM', pin: '0815' },
+    ];
+    await assertSucceeds(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices })));
+    const snap = await assertSucceeds(getDoc(doc(as('member'), 'technik/config')));
+    if (snap.data().devices[2].pin !== '0815' || snap.data().devices[0].address !== 'AA:BB:CC:DD:EE:FF') throw new Error('Felder erwartet');
+  });
+
+  it('R-14g höchstens 12 Geräte (auch voll belegt unter der Grenze von 1000 Ausdrücken); jedes Gerät wird geprüft, auch das letzte', async () => {
+    const db = as('admin');
+    const many = (n) => Array.from({ length: n }, (_, i) => ({
+      id: `geraet-${String(i).padStart(2, '0')}-${'x'.repeat(30)}`,
+      bleName: `Gerät ${i} ${'n'.repeat(50)}`,
+      label: `G${i} ${'l'.repeat(35)}`,
+      kind: 'VICTRON',
+      key: TEST_KEY,
+      address: `AA:BB:CC:DD:EE:${String(i).padStart(2, '0')}`,
+    }));
     await assertSucceeds(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices: many(12) })));
+    await assertSucceeds(updateDoc(doc(db, 'technik/config'), { devices: many(12).reverse(), updatedAt: serverTimestamp(), updatedBy: 'admin' }));
     await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices: many(13) })));
     const lastBad = many(12);
-    lastBad[11] = { ...lastBad[11], key: 'falsch' };
+    lastBad[11] = { ...lastBad[11], extra: 'x' };
     await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices: lastBad })));
     await assertFails(setDoc(doc(db, 'technik/config'), techConfig('admin', { devices: 'keine Liste' })));
   });

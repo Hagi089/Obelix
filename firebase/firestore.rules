@@ -245,25 +245,17 @@ service cloud.firestore {
     }
 
     // Technik (Version 30, Technik-Plan Thread 2): Gerätekonfiguration in technik/config, ein Dokument mit der Liste
-    // devices (höchstens 12 Geräte). Victron-Geräte brauchen einen Schlüssel (32 Hex-Zeichen, klein), nur der Stecker
-    // (SEM) darf eine PIN (4 Ziffern) tragen, die MAC-Adresse ist optional. Regeln kennen keine Schleifen: Die Liste wird
-    // über die Positionen 0 bis 11 geprüft. Eindeutige IDs und Namen prüft die App (TechnikValidator).
-    // Muss zu data/technik/TechnikModels.kt (TechnikLimits, TechnikValidator) passen.
-    function validTechnikDevice(d) {
-      return d is map
-        && d.keys().hasOnly(['id', 'bleName', 'label', 'kind', 'key', 'pin', 'address'])
-        && d.keys().hasAll(['id', 'bleName', 'label', 'kind'])
-        && d.id is string && d.id.size() >= 1 && d.id.size() <= 40 && d.id.matches('^[a-z0-9-]+$')
-        && validText(d.bleName, 60)
-        && validText(d.label, 40)
-        && d.kind in ['VICTRON', 'BMS', 'SEM']
-        && ((d.kind == 'VICTRON') == ('key' in d))
-        && (!('key' in d) || (d.key is string && d.key.matches('^[0-9a-f]{32}$')))
-        && (!('pin' in d) || (d.kind == 'SEM' && d.pin is string && d.pin.matches('^[0-9]{4}$')))
-        && (!('address' in d) || (d.address is string && d.address.matches('^([0-9A-F]{2}:){5}[0-9A-F]{2}$')));
-    }
+    // devices (höchstens 12 Geräte). Regeln kennen keine Schleifen: Die Liste wird über die Positionen 0 bis 11 geprüft.
+    // Geprüft wird je Gerät nur der Aufbau (erlaubte Felder, Pflichtfelder). Die Formate (Schlüssel 32 Hex-Zeichen nur
+    // bei VICTRON, PIN 4 Ziffern nur bei SEM, MAC, Längen, eindeutige IDs und Namen) prüft die App (TechnikValidator)
+    // beim Schreiben und beim Lesen (ungültige Einträge werden ausgelassen): Eine vollständige Prüfung aller 12 Geräte
+    // überschritt im Emulator die Grenze von 1000 ausgewerteten Ausdrücken je Anfrage (erster Lauf von Version 30).
+    // Schreiben darf ohnehin nur der ADMIN.
+    // Muss zu data/technik/TechnikModels.kt (TechnikLimits.MAX_DEVICES) und FirestoreTechnikRepository.toMap passen.
     function technikDeviceAt(list, i) {
-      return list.size() <= i || validTechnikDevice(list[i]);
+      return list.size() <= i
+        || (list[i].keys().hasOnly(['id', 'bleName', 'label', 'kind', 'key', 'pin', 'address'])
+            && list[i].keys().hasAll(['id', 'bleName', 'label', 'kind']));
     }
     function validTechnik(d) {
       return d.keys().hasOnly(['devices', 'updatedAt', 'updatedBy'])

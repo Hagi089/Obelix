@@ -65,7 +65,7 @@ class FirestoreTechnikRepository(private val db: FirebaseFirestore) : TechnikRep
         const val FIELD_UPDATED_AT = "updatedAt"
         const val FIELD_UPDATED_BY = "updatedBy"
 
-        /** Schreibform eines Geräts (nur gesetzte optionale Felder, passend zu `validTechnikDevice`). */
+        /** Schreibform eines Geräts (nur gesetzte optionale Felder, passend zu `technikDeviceAt` in den Regeln). */
         fun toMap(d: TechnikDevice): Map<String, Any> = buildMap {
             put("id", d.id)
             put("bleName", d.bleName)
@@ -76,7 +76,7 @@ class FirestoreTechnikRepository(private val db: FirebaseFirestore) : TechnikRep
             d.address?.let { put("address", it) }
         }
 
-        /** Leseform; unlesbare Einträge werden ausgelassen (die Regeln lassen keine zu). */
+        /** Leseform; ungültige Einträge werden ausgelassen (die Regeln prüfen nur den Aufbau, die Formate prüft [TechnikValidator]). */
         fun fromMap(raw: Any?): TechnikDevice? {
             val m = raw as? Map<*, *> ?: return null
             fun s(name: String) = m[name] as? String

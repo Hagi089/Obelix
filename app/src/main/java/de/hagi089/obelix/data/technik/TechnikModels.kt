@@ -7,8 +7,8 @@ import de.hagi089.obelix.data.power.VictronInstantReadout
  * Bereich „Technik“, Thread 2 (Version 30): Geräte und Schlüssel.
  *
  * Die Gerätekonfiguration steht zentral in Firestore (`technik/config`, schreiben nur ADMIN, lesen alle Benutzer) und
- * wird auf jedem Gerät verschlüsselt abgelegt (Android Keystore). Grenzen und Formate müssen zu
- * `firebase/firestore.rules` (Funktion `validTechnikDevice`) passen.
+ * wird auf jedem Gerät verschlüsselt abgelegt (Android Keystore). Die Regeln (`firebase/firestore.rules`, `technikDeviceAt`)
+ * prüfen nur den Aufbau und die Höchstzahl; die Formate prüft allein [TechnikValidator] (beim Schreiben und beim Lesen).
  */
 enum class DeviceKind {
     /** Victron Instant Readout (SmartShunt, SmartSolar, Blue Smart): braucht einen Schlüssel. */
@@ -47,7 +47,7 @@ data class TechnikConfig(
     val updatedAtMillis: Long? = null,
 )
 
-/** Grenzen (identisch in den Regeln). */
+/** Grenzen; [MAX_DEVICES] steht auch in den Regeln. */
 object TechnikLimits {
     const val MAX_DEVICES = 12
     const val MAX_ID = 40
