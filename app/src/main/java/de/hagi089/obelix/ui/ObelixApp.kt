@@ -1,5 +1,16 @@
 package de.hagi089.obelix.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.annotation.StringRes
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import de.hagi089.obelix.ui.components.BottomNavEntry
+import de.hagi089.obelix.ui.components.ObelixBottomBar
+import de.hagi089.obelix.ui.components.ObelixTopBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,18 +18,13 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,8 +69,6 @@ import de.hagi089.obelix.ui.navigation.MORE_ROUTES
 import de.hagi089.obelix.ui.navigation.MoreRoute
 import de.hagi089.obelix.ui.navigation.TasksRoute
 import de.hagi089.obelix.ui.navigation.navigateToMoreItem
-import de.hagi089.obelix.ui.theme.ObelixIcons
-import androidx.compose.ui.text.font.FontWeight
 import de.hagi089.obelix.ui.navigation.TopLevelDestination
 import de.hagi089.obelix.ui.navigation.navigateToTopLevel
 import de.hagi089.obelix.ui.onboarding.AccessCodeScreen
@@ -141,6 +145,7 @@ fun ObelixApp(container: AppContainer, openArea: ChangeArea? = null, onAreaOpene
                 }
                 ObelixMainScaffold(
                     user = current.user,
+                    userName = profile.profile.displayName,
                     isAdmin = profile.profile.isAdmin,
                     container = container,
                     isOnline = isOnline,
@@ -160,10 +165,10 @@ private fun LoadingScreen() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ObelixMainScaffold(
     user: AuthUser,
+    userName: String?,
     isAdmin: Boolean,
     container: AppContainer,
     isOnline: Boolean,
@@ -175,18 +180,34 @@ private fun ObelixMainScaffold(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val currentTopLevel = TopLevelDestination.entries.firstOrNull { currentDestination.isIn(it) }
-    // Alles außer den Hauptbereichen (Einstellungen, Buchungs- und Kalenderformular, geplante Ausgaben, Import) ist ein Unterbildschirm mit Zurück-Pfeil.
-    // Version 32: auch Aufgaben, Stellplätze und Dokumente (unter „Mehr“).
-    val isSubScreen = currentDestination != null && currentTopLevel == null
     // Markierung in der Leiste: Bildschirme unter „Mehr“ markieren „Mehr“.
     val inMore = currentDestination != null && MORE_ROUTES.any { currentDestination.hasRoute(it) }
+    // Version 33 (Mockup): Hauptbereiche und Aufgaben, Stellplätze, Dokumente zeigen ihren Titel selbst (Seitenkopf);
+    // oben steht dann die Marke mit Profilkreis. Übrige Unterbildschirme (Formulare, Einstellungen …) zeigen den Titel oben.
+    val ownHeader = currentTopLevel != null || PAGE_HEADER_ROUTES.any { currentDestination?.hasRoute(it) == true }
+    val showBack = currentDestination != null && currentTopLevel == null
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            TopLevelDestination.entries.forEach { destination ->
-                val selected = currentDestination.isIn(destination) || (destination == TopLevelDestination.MORE && inMore)
-                item(
-                    selected = selected,
+    val goBack: () -> Unit = { navController.navigateUp() }
+    val openSettings: () -> Unit = { navController.navigateToMoreItem(SettingsRoute) }
+
+    LightSystemBarIcons()
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            ObelixTopBar(
+                title = if (ownHeader) null else stringResource(subScreenTitle(currentDestination)),
+                onBack = if (showBack) goBack else null,
+                initial = userName?.trim()?.firstOrNull()?.uppercase(),
+                onAvatar = if (ownHeader) openSettings else null,
+            )
+        },
+        bottomBar = {
+            val entries = TopLevelDestination.entries.map { destination ->
+                BottomNavEntry(
+                    icon = destination.icon(),
+                    label = stringResource(destination.labelRes),
+                    selected = currentDestination.isIn(destination) || (destination == TopLevelDestination.MORE && inMore),
                     onClick = {
                         if (destination == TopLevelDestination.MORE && inMore) {
                             // Erneutes Tippen auf „Mehr“ führt aus einem Bereich zurück zur Liste.
@@ -195,89 +216,83 @@ private fun ObelixMainScaffold(
                             navController.navigateToTopLevel(destination)
                         }
                     },
-                    // Version 32 (Design A): fünf Einträge mit Beschriftung; das Symbol selbst bleibt für TalkBack ohne Beschreibung.
-                    icon = { Icon(imageVector = destination.icon(), contentDescription = null) },
-                    label = { Text(stringResource(destination.labelRes), maxLines = 1) },
                 )
             }
+            ObelixBottomBar(entries)
         },
-    ) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        val titleRes = when {
-                            currentDestination?.hasRoute(SettingsRoute::class) == true -> R.string.nav_settings
-                            currentDestination?.hasRoute(BookingFormRoute::class) == true -> R.string.finance_form_title
-                            currentDestination?.hasRoute(CalendarFormRoute::class) == true -> R.string.calendar_form_title
-                            currentDestination?.hasRoute(RepairFormRoute::class) == true -> R.string.repair_form_title
-                            currentDestination?.hasRoute(CampsiteFormRoute::class) == true -> R.string.campsite_form_title
-                            currentDestination?.hasRoute(ReceiptRoute::class) == true -> R.string.receipt_title
-                            currentDestination?.hasRoute(DocumentFormRoute::class) == true -> R.string.document_form_title
-                            currentDestination?.hasRoute(DocumentViewRoute::class) == true -> R.string.document_title
-                            currentDestination?.hasRoute(ImportRoute::class) == true -> R.string.import_title
-                            currentDestination?.hasRoute(PlannedListRoute::class) == true -> R.string.planned_title
-                            currentDestination?.hasRoute(PlannedFormRoute::class) == true -> R.string.planned_form_title
-                            currentDestination?.hasRoute(TechnikDetailRoute::class) == true -> R.string.nav_technik
-                            currentDestination?.hasRoute(TechnikNearbyRoute::class) == true -> R.string.nearby_title
-                            currentDestination?.hasRoute(TasksRoute::class) == true -> R.string.nav_tasks
-                            currentDestination?.hasRoute(CampsitesRoute::class) == true -> R.string.nav_campsites
-                            currentDestination?.hasRoute(DocumentsRoute::class) == true -> R.string.nav_documents
-                            currentTopLevel == TopLevelDestination.DASHBOARD -> R.string.app_name
-                            currentTopLevel != null -> currentTopLevel.labelRes
-                            else -> R.string.app_name
-                        }
-                        // Design A: Hauptbereiche mit großem, fettem Titel; Unterbildschirme normal.
-                        if (isSubScreen) {
-                            Text(stringResource(titleRes))
-                        } else {
-                            Text(stringResource(titleRes), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    navigationIcon = {
-                        if (isSubScreen) {
-                            IconButton(onClick = { navController.navigateUp() }) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(R.string.action_back),
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        // Design A: Zahnrad nur auf „Start“; sonst sind die Einstellungen unter „Mehr“.
-                        if (currentTopLevel == TopLevelDestination.DASHBOARD) {
-                            IconButton(onClick = { navController.navigateToMoreItem(SettingsRoute) }) {
-                                Icon(
-                                    imageVector = ObelixIcons.Settings,
-                                    contentDescription = stringResource(R.string.action_open_settings),
-                                )
-                            }
-                        }
-                    },
-                )
-            },
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding),
-            ) {
-                if (!isOnline) OfflineBanner()
-                ObelixNavHost(
-                    navController = navController,
-                    user = user,
-                    container = container,
-                    onSignOut = onSignOut,
-                    openArea = openArea,
-                    onAreaOpened = onAreaOpened,
-                    isAdmin = isAdmin,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
+        ) {
+            if (!isOnline) OfflineBanner()
+            ObelixNavHost(
+                navController = navController,
+                user = user,
+                container = container,
+                onSignOut = onSignOut,
+                openArea = openArea,
+                onAreaOpened = onAreaOpened,
+                isAdmin = isAdmin,
+                userName = userName,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
+}
+
+/** Bildschirme unter „Mehr“, die wie die Hauptbereiche einen eigenen Seitenkopf haben (Version 33). */
+private val PAGE_HEADER_ROUTES = listOf(TasksRoute::class, CampsitesRoute::class, DocumentsRoute::class)
+
+/** Titel der Unterbildschirme in der Kopfleiste. */
+@StringRes
+private fun subScreenTitle(destination: NavDestination?): Int = when {
+    destination?.hasRoute(SettingsRoute::class) == true -> R.string.nav_settings
+    destination?.hasRoute(BookingFormRoute::class) == true -> R.string.finance_form_title
+    destination?.hasRoute(CalendarFormRoute::class) == true -> R.string.calendar_form_title
+    destination?.hasRoute(RepairFormRoute::class) == true -> R.string.repair_form_title
+    destination?.hasRoute(CampsiteFormRoute::class) == true -> R.string.campsite_form_title
+    destination?.hasRoute(ReceiptRoute::class) == true -> R.string.receipt_title
+    destination?.hasRoute(DocumentFormRoute::class) == true -> R.string.document_form_title
+    destination?.hasRoute(DocumentViewRoute::class) == true -> R.string.document_title
+    destination?.hasRoute(ImportRoute::class) == true -> R.string.import_title
+    destination?.hasRoute(PlannedListRoute::class) == true -> R.string.planned_title
+    destination?.hasRoute(PlannedFormRoute::class) == true -> R.string.planned_form_title
+    destination?.hasRoute(TechnikDetailRoute::class) == true -> R.string.nav_technik
+    destination?.hasRoute(TechnikNearbyRoute::class) == true -> R.string.nearby_title
+    destination?.hasRoute(TasksRoute::class) == true -> R.string.nav_tasks
+    destination?.hasRoute(CampsitesRoute::class) == true -> R.string.nav_campsites
+    destination?.hasRoute(DocumentsRoute::class) == true -> R.string.nav_documents
+    else -> R.string.app_name
+}
+
+/**
+ * Kopf und Leiste sind in hell und dunkel dunkelblau: Symbole der Systemleisten deshalb immer hell. Beim Verlassen
+ * des Hauptbereichs (Abmelden) gilt wieder die Einstellung aus `MainActivity` (passend zur Darstellung).
+ */
+@Composable
+private fun LightSystemBarIcons() {
+    val view = LocalView.current
+    val background = MaterialTheme.colorScheme.background
+    DisposableEffect(view, background) {
+        val window = view.context.findActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = false
+        onDispose {
+            val light = background.luminance() > 0.5f
+            controller?.isAppearanceLightStatusBars = light
+            controller?.isAppearanceLightNavigationBars = light
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 private fun NavDestination?.isIn(destination: TopLevelDestination): Boolean =

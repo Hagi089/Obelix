@@ -467,14 +467,12 @@
     <string name="error_document_file_required">Bitte eine Datei auswählen.</string>
 
     <!-- Dashboard (Phase 11) -->
-    <string name="dashboard_next_entry">Nächster Termin</string>
     <string name="dashboard_calendar_none">Kein Termin geplant.</string>
     <string name="dashboard_expenses_year">Ausgaben %1$d</string>
     <string name="dashboard_campsites">Gespeicherte Stellplätze</string>
     <string name="dashboard_loading">Wird geladen …</string>
     <string name="dashboard_not_loaded">Nicht geladen</string>
     <!-- Strom-Karte (Version 32) -->
-    <string name="dashboard_power_title">Strom</string>
     <string name="dashboard_power_none">Noch keine Geräte eingerichtet.</string>
     <string name="dashboard_power_not_ready">Bluetooth nicht bereit</string>
     <string name="dashboard_power_no_value">–</string>
@@ -615,4 +613,39 @@
     <string name="nearby_configured">Eingerichtet als „%1$s“</string>
     <string name="nearby_unknown_kind">Geräteart unbekannt</string>
     <string name="nearby_admin_only">Geräte richtet nur der Admin ein.</string>
+    <!-- Version 33: Oberfläche nach dem Mockup des Benutzers -->
+    <string name="hero_greeting">Hallo %1$s 👋</string>
+    <string name="hero_greeting_plain">Hallo 👋</string>
+    <string name="hero_subtitle">Alles rund um Reisen, Finanzen, Technik und Organisation.</string>
+    <string name="dashboard_today">Heute</string>
+    <string name="dashboard_today_hint">Dein Tag auf einen Blick</string>
+    <string name="dashboard_next_entries">Nächste Termine</string>
+    <string name="dashboard_upcoming">Demnächst</string>
+    <string name="dashboard_all_entries">Alle Termine</string>
+    <string name="dashboard_open_finance">Finanzen öffnen</string>
+    <string name="dashboard_tasks_open_count">%1$d offen</string>
+    <string name="dashboard_tasks_none">Keine offenen Aufgaben.</string>
+    <string name="dashboard_all_tasks">Alle Aufgaben</string>
+    <string name="dashboard_all_campsites">Alle Stellplätze</string>
+    <string name="dashboard_open_technik">Technik öffnen</string>
+    <string name="dashboard_open_planned">Geplante Ausgaben öffnen</string>
+    <string name="page_calendar_subtitle">Termine, Reisen und Werkstattplanung</string>
+    <string name="page_calendar_action">Termin</string>
+    <string name="page_finance_subtitle">Kontostand, Einnahmen und Ausgaben im Überblick</string>
+    <string name="page_finance_action">Buchung</string>
+    <string name="page_documents_subtitle">Fahrzeugunterlagen, Versicherungen, Rechnungen und mehr</string>
+    <string name="page_documents_action">Hochladen</string>
+    <string name="page_campsites_subtitle">Gespeicherte Plätze und Reiseziele</string>
+    <string name="page_technik_subtitle">Live-Status deiner verbundenen Geräte</string>
+    <string name="page_technik_action">Gerät verbinden</string>
+    <string name="page_tasks_subtitle">Wartung, Anschaffungen und Reisevorbereitung</string>
+    <string name="page_tasks_action">Aufgabe</string>
+    <string name="page_more_subtitle">Aufgaben, Stellplätze, Dokumente und Einstellungen</string>
+    <string name="finance_bookings_title">Buchungen</string>
+    <string name="finance_col_date">Datum</string>
+    <string name="finance_col_booking">Buchung</string>
+    <string name="finance_col_amount">Betrag</string>
+    <string name="document_open">Öffnen</string>
+    <string name="document_open_description">%1$s öffnen</string>
+    <string name="document_badge_image">BILD</string>
 </resources>

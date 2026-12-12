@@ -109,7 +109,6 @@ internal fun LazyListScope.yearItems(
     } else {
         items(yearEntries, key = { it.id }) { entry ->
             EntryRow(entry = entry, color = colors[entry.personUid], onClick = { onOpen(entry.id) })
-            HorizontalDivider()
         }
     }
 }

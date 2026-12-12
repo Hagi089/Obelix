@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -43,6 +42,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hagi089.obelix.R
+import androidx.compose.ui.text.font.FontWeight
+import de.hagi089.obelix.data.files.FileRef
+import de.hagi089.obelix.ui.components.FileBadge
+import de.hagi089.obelix.ui.components.SecondaryButton
+import de.hagi089.obelix.ui.components.Tile
+import de.hagi089.obelix.ui.components.PageScaffold
 import de.hagi089.obelix.data.documents.Document
 import de.hagi089.obelix.data.documents.DocumentCategory
 import de.hagi089.obelix.data.files.FileSize
@@ -54,13 +59,23 @@ fun DocumentListScreen(
     viewModel: DocumentListViewModel,
     onAdd: () -> Unit,
     onOpen: (String) -> Unit,
+    onView: (FileRef) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Beim Öffnen und nach der Rückkehr aus dem Formular neu vom Server laden.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // Version 33 (Mockup): Seitenkopf mit Titel und Knopf „＋ …“ statt des runden Knopfs unten rechts.
+    PageScaffold(
+        title = stringResource(R.string.nav_documents),
+        subtitle = stringResource(R.string.page_documents_subtitle),
+        actionLabel = stringResource(R.string.page_documents_action),
+        actionDescription = stringResource(R.string.document_add),
+        showAction = state.hasLoaded,
+        onAction = onAdd,
+        modifier = modifier,
+    ) {
         when {
             !state.hasLoaded && state.error != null -> Column(
                 modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -77,22 +92,17 @@ fun DocumentListScreen(
                 Button(onClick = viewModel::refresh, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_retry)) }
             }
             !state.hasLoaded -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            else -> DocumentContent(state = state, viewModel = viewModel, onOpen = onOpen)
-        }
-        if (state.hasLoaded) {
-            FloatingActionButton(onClick = onAdd, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
-                Icon(imageVector = Icons.Filled.Add, contentDescription = stringResource(R.string.document_add))
-            }
+            else -> DocumentContent(state = state, viewModel = viewModel, onOpen = onOpen, onView = onView)
         }
     }
 }
 
 @Composable
-private fun DocumentContent(state: DocumentListState, viewModel: DocumentListViewModel, onOpen: (String) -> Unit) {
+private fun DocumentContent(state: DocumentListState, viewModel: DocumentListViewModel, onOpen: (String) -> Unit, onView: (FileRef) -> Unit) {
     val visible = remember(state.documents, state.category) { state.visible }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (state.isLoading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
@@ -133,15 +143,14 @@ private fun DocumentContent(state: DocumentListState, viewModel: DocumentListVie
             }
         } else {
             items(visible, key = { it.id }) { document ->
-                DocumentRow(document = document, state = state, onClick = { onOpen(document.id) })
-                HorizontalDivider()
+                DocumentRow(document = document, state = state, onClick = { onOpen(document.id) }, onView = { onView(document.file) })
             }
         }
     }
 }
 
 @Composable
-private fun DocumentRow(document: Document, state: DocumentListState, onClick: () -> Unit) {
+private fun DocumentRow(document: Document, state: DocumentListState, onClick: () -> Unit, onView: () -> Unit) {
     val uploader = state.userName(document.createdBy)
     val details = buildList {
         add(stringResource(documentCategoryLabel(document.category)))
@@ -150,15 +159,27 @@ private fun DocumentRow(document: Document, state: DocumentListState, onClick: (
         add(FileSize.format(document.file.sizeBytes))
     }.joinToString(" · ")
     val isPdf = document.file.isPdf
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = {
-            Icon(
-                imageVector = if (isPdf) Icons.Filled.PictureAsPdf else Icons.Filled.Image,
-                contentDescription = stringResource(if (isPdf) R.string.document_type_pdf else R.string.document_type_image),
+    // Version 33 (Mockup): Kennzeichen „PDF“/„BILD“, Antippen der Zeile öffnet wie bisher das Formular, „Öffnen“ die Datei.
+    Tile(onClick = onClick) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            FileBadge(
+                text = stringResource(if (isPdf) R.string.document_type_pdf else R.string.document_badge_image),
+                isPdf = isPdf,
+                description = stringResource(if (isPdf) R.string.document_type_pdf else R.string.document_type_image),
             )
-        },
-        headlineContent = { Text(document.name) },
-        supportingContent = { Text(details) },
-    )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = document.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                Text(text = details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SecondaryButton(
+                text = stringResource(R.string.document_open),
+                contentDescription = stringResource(R.string.document_open_description, document.name),
+                onClick = onView,
+            )
+        }
+    }
 }

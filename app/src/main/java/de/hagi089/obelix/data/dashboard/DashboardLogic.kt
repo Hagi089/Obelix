@@ -5,6 +5,9 @@ import de.hagi089.obelix.data.calendar.CalendarMonth
 import de.hagi089.obelix.data.finance.Booking
 import de.hagi089.obelix.data.finance.BookingType
 import de.hagi089.obelix.data.finance.FinanceCalculator
+import de.hagi089.obelix.data.repairs.Repair
+import de.hagi089.obelix.data.repairs.RepairLogic
+import de.hagi089.obelix.data.repairs.RepairStatus
 import java.time.LocalDate
 
 /**
@@ -29,6 +32,26 @@ object DashboardLogic {
             .filter { it.startDate > todayText }
             .minWithOrNull(compareBy<CalendarEntry> { it.startDate }.thenBy { it.endDate }.thenBy { it.id })
     }
+
+    /**
+     * Die nächsten [limit] Termine (Version 33, Dashboard-Karte „Nächste Termine“): Einträge mit Start **nach** [today],
+     * sortiert wie [nextEntry]. Das erste Element ist immer [nextEntry]. Laufende Einträge zählen nicht dazu; sie
+     * stehen weiterhin als „Aktuell in Nutzung“ darüber.
+     */
+    fun nextEntries(entries: List<CalendarEntry>, today: LocalDate, limit: Int = 3): List<CalendarEntry> {
+        val todayText = today.toString()
+        return entries
+            .filter { it.startDate > todayText }
+            .sortedWith(compareBy<CalendarEntry> { it.startDate }.thenBy { it.endDate }.thenBy { it.id })
+            .take(limit)
+    }
+
+    /**
+     * Offene Auffälligkeiten für die Dashboard-Karte „Aufgaben“ (Version 33): höchstens [limit], in derselben
+     * Reihenfolge wie im Bereich „Aufgaben“ (Filter „Offen“, [RepairLogic.sorted]).
+     */
+    fun openRepairsPreview(repairs: List<Repair>, limit: Int = 4): List<Repair> =
+        RepairLogic.sorted(repairs.filter { it.status == RepairStatus.OPEN }).take(limit)
 
     /**
      * Ausgaben des Kalenderjahres [year] in Cent (Entscheidung 44: „aktueller Zeitraum“ = laufendes Jahr, wie der

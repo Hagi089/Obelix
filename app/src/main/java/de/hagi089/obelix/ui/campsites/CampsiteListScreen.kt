@@ -51,6 +51,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hagi089.obelix.R
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import de.hagi089.obelix.ui.components.PageHeader
+import de.hagi089.obelix.ui.components.Tile
 import de.hagi089.obelix.data.campsites.Campsite
 import de.hagi089.obelix.data.campsites.GeoPosition
 import de.hagi089.obelix.data.campsites.LocationProblem
@@ -88,11 +92,14 @@ fun CampsiteListScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Version 33 (Mockup): Seitenkopf; „Aktuellen Standort speichern“ bleibt der Hauptknopf darunter (mit Standortprüfung).
+        PageHeader(title = stringResource(R.string.nav_campsites), subtitle = stringResource(R.string.page_campsites_subtitle))
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val locating = locate is LocateState.Locating
             Button(
                 onClick = onSaveLocation,
                 enabled = !locating,
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
                 Icon(imageVector = Icons.Filled.MyLocation, contentDescription = null)
@@ -181,7 +188,8 @@ private fun LocationProblemMessage(problem: LocationProblem) {
 private fun CampsiteList(state: CampsiteListState, onOpen: (String) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 0.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (state.isLoading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
         state.error?.let { error ->
@@ -206,7 +214,6 @@ private fun CampsiteList(state: CampsiteListState, onOpen: (String) -> Unit) {
         } else {
             items(state.campsites, key = { it.id }) { campsite ->
                 CampsiteRow(campsite = campsite, creator = state.userName(campsite.createdBy), onClick = { onOpen(campsite.id) })
-                HorizontalDivider()
             }
         }
     }
@@ -219,14 +226,16 @@ private fun CampsiteRow(campsite: Campsite, creator: String?, onClick: () -> Uni
         if (creator != null) add(stringResource(R.string.campsite_created_by, creator))
         campsite.rating?.let { add(stringResource(R.string.campsite_rating_value, it)) }
     }.joinToString(" · ")
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        headlineContent = { Text(campsite.name ?: stringResource(R.string.campsite_unnamed)) },
-        supportingContent = {
-            Column {
-                Text(details)
-                Text(campsite.comment, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        },
-    )
+    // Version 33: eigene kleine Karte statt Trennlinie; Angaben unverändert (ohne Foto, Preis, Favorit – Entscheidung des Benutzers).
+    Tile(onClick = onClick) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = campsite.name ?: stringResource(R.string.campsite_unnamed),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(text = details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = campsite.comment, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }

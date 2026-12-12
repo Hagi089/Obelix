@@ -73,6 +73,8 @@ fun ObelixNavHost(
     openArea: ChangeArea? = null,
     onAreaOpened: () -> Unit = {},
     isAdmin: Boolean = false,
+    /** Version 33: Name für die Begrüßung auf „Start“. */
+    userName: String? = null,
 ) {
     NavHost(
         navController = navController,
@@ -89,6 +91,7 @@ fun ObelixNavHost(
                             repairs = container.repairRepository,
                             planned = container.plannedExpenseRepository,
                             campsites = container.campsiteRepository,
+                            users = container.userRepository,
                         )
                     }
                 },
@@ -102,11 +105,17 @@ fun ObelixNavHost(
             DashboardScreen(
                 viewModel = dashboardViewModel,
                 power = powerViewModel,
+                userName = userName,
                 onOpenCalendar = { navController.navigateToTopLevel(TopLevelDestination.CALENDAR) },
                 onOpenTechnik = { navController.navigateToTopLevel(TopLevelDestination.TECHNIK) },
                 onOpenFinance = { navController.navigateToTopLevel(TopLevelDestination.FINANCE) },
                 onOpenPlanned = { navController.navigate(PlannedListRoute) },
                 onOpenRepairs = { navController.navigateToMoreItem(TasksRoute) },
+                // Version 33: Zeile der Karte „Aufgaben“ öffnet das Formular; Zurück führt zur Liste „Aufgaben“.
+                onOpenRepair = { id ->
+                    navController.navigateToMoreItem(TasksRoute)
+                    navController.navigate(RepairFormRoute(repairId = id))
+                },
                 onOpenCampsites = { navController.navigateToMoreItem(CampsitesRoute) },
             )
         }
@@ -337,6 +346,8 @@ fun ObelixNavHost(
                 viewModel = documentListViewModel,
                 onAdd = { navController.navigate(DocumentFormRoute()) },
                 onOpen = { id -> navController.navigate(DocumentFormRoute(documentId = id)) },
+                // Version 33 (Mockup): „Öffnen“ zeigt die Datei direkt, wie „Öffnen“ im Formular.
+                onView = { file -> navController.navigate(DocumentViewRoute(file.fileId, file.name, file.contentType, file.sizeBytes)) },
             )
         }
         composable<DocumentFormRoute> { entry ->

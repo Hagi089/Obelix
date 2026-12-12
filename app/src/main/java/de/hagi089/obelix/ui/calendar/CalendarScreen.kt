@@ -27,7 +27,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SegmentedButton
@@ -61,6 +60,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hagi089.obelix.R
+import de.hagi089.obelix.ui.components.DateBox
+import de.hagi089.obelix.ui.components.Tile
+import java.time.format.DateTimeFormatter
+import de.hagi089.obelix.ui.components.PageScaffold
 import de.hagi089.obelix.data.calendar.CalendarEntry
 import de.hagi089.obelix.data.calendar.CalendarMonth
 import de.hagi089.obelix.data.calendar.PersonColor
@@ -113,7 +116,16 @@ fun CalendarScreen(
     // Beim Öffnen und nach der Rückkehr aus dem Formular neu vom Server laden.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // Version 33 (Mockup): Seitenkopf mit Titel und Knopf „＋ …“ statt des runden Knopfs unten rechts.
+    PageScaffold(
+        title = stringResource(R.string.nav_calendar),
+        subtitle = stringResource(R.string.page_calendar_subtitle),
+        actionLabel = stringResource(R.string.page_calendar_action),
+        actionDescription = stringResource(R.string.calendar_add),
+        showAction = state.hasLoaded,
+        onAction = onAdd,
+        modifier = modifier,
+    ) {
         when {
             !state.hasLoaded && state.error != null -> Column(
                 modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -132,11 +144,6 @@ fun CalendarScreen(
             !state.hasLoaded -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else -> CalendarContent(state = state, viewModel = viewModel, onOpen = onOpen)
         }
-        if (state.hasLoaded) {
-            FloatingActionButton(onClick = onAdd, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
-                Icon(imageVector = Icons.Filled.Add, contentDescription = stringResource(R.string.calendar_add))
-            }
-        }
     }
 }
 
@@ -149,7 +156,7 @@ private fun CalendarContent(state: CalendarState, viewModel: CalendarViewModel, 
     val current = remember(state.entries, state.today) { state.current }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (state.isLoading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
@@ -191,7 +198,6 @@ private fun CalendarContent(state: CalendarState, viewModel: CalendarViewModel, 
             } else {
                 items(monthEntries, key = { it.id }) { entry ->
                     EntryRow(entry = entry, color = colors[entry.personUid], onClick = { onOpen(entry.id) })
-                    HorizontalDivider()
                 }
             }
         }
@@ -357,12 +363,24 @@ private fun DayCell(
 
 @Composable
 internal fun EntryRow(entry: CalendarEntry, color: PersonColor?, onClick: () -> Unit) {
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = { ColorDot(color) },
-        headlineContent = { Text(entry.personName) },
-        supportingContent = { Text(entryDetails(entry)) },
-    )
+    // Version 33 (Mockup „Anstehende Termine“): eigene kleine Karte mit Datumskästchen; Angaben wie bisher.
+    val start = runCatching { LocalDate.parse(entry.startDate) }.getOrNull()
+    Tile(onClick = onClick) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (start != null) {
+                DateBox(day = start.dayOfMonth.toString(), month = start.format(DateTimeFormatter.ofPattern("MMM", Locale.GERMAN)))
+            }
+            ColorDot(color)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = entry.personName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                Text(text = entryDetails(entry), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 /** Umschaltung zwischen Jahres- und Monatsübersicht ganz oben im Kalender. */

@@ -22,7 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,6 +44,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hagi089.obelix.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import de.hagi089.obelix.ui.components.DesignCard
+import de.hagi089.obelix.ui.components.SecondaryButton
+import de.hagi089.obelix.ui.theme.ObelixTheme
+import de.hagi089.obelix.ui.components.PageScaffold
 import de.hagi089.obelix.core.money.Money
 import de.hagi089.obelix.data.finance.Booking
 import de.hagi089.obelix.data.finance.BookingType
@@ -66,7 +79,16 @@ fun FinanceScreen(
     // Beim Öffnen und nach der Rückkehr aus dem Formular neu vom Server laden.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // Version 33 (Mockup): Seitenkopf mit Titel und Knopf „＋ …“ statt des runden Knopfs unten rechts.
+    PageScaffold(
+        title = stringResource(R.string.nav_finance),
+        subtitle = stringResource(R.string.page_finance_subtitle),
+        actionLabel = stringResource(R.string.page_finance_action),
+        actionDescription = stringResource(R.string.finance_add),
+        showAction = state.hasLoaded,
+        onAction = onAdd,
+        modifier = modifier,
+    ) {
         when {
             !state.hasLoaded && state.error != null -> ErrorState(
                 messageRes = state.error!!.messageRes,
@@ -76,14 +98,6 @@ fun FinanceScreen(
                 CircularProgressIndicator()
             }
             else -> FinanceContent(state = state, viewModel = viewModel, onOpen = onOpen, onOpenPlanned = onOpenPlanned)
-        }
-        if (state.hasLoaded) {
-            FloatingActionButton(
-                onClick = onAdd,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            ) {
-                Icon(imageVector = Icons.Filled.Add, contentDescription = stringResource(R.string.finance_add))
-            }
         }
     }
 }
@@ -110,42 +124,87 @@ private fun ErrorState(@StringRes messageRes: Int, onRetry: () -> Unit) {
 private fun FinanceContent(state: FinanceUiState, viewModel: FinanceViewModel, onOpen: (String) -> Unit, onOpenPlanned: () -> Unit) {
     val summary = remember(state.bookings) { state.summary }
     val visible = remember(state.bookings, state.filter) { state.visible }
+    // Abstände je Element statt spacedBy: Die Buchungen stehen ohne Lücke als Tabelle in einer Karte (Version 33).
+    val gap = Modifier.padding(bottom = 10.dp)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 24.dp),
     ) {
-        if (state.isLoading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+        if (state.isLoading) item { LinearProgressIndicator(modifier = gap.fillMaxWidth()) }
         state.error?.let { error ->
             item {
                 Text(
                     text = stringResource(error.messageRes),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                    modifier = gap.semantics { liveRegion = LiveRegionMode.Assertive },
                 )
             }
         }
-        item { OverviewCard(summary = summary, state = state) }
+        item { OverviewCard(summary = summary, state = state, modifier = gap) }
         item {
-            OutlinedButton(onClick = onOpenPlanned, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(text = stringResource(R.string.planned_open), modifier = Modifier.weight(1f))
-                Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-            }
+            SecondaryButton(
+                text = stringResource(R.string.planned_open) + " →",
+                contentDescription = stringResource(R.string.planned_open),
+                onClick = onOpenPlanned,
+                modifier = gap.fillMaxWidth(),
+            )
         }
-        item { Filters(state = state, onChange = viewModel::setFilter) }
+        item { Box(modifier = gap) { Filters(state = state, onChange = viewModel::setFilter) } }
         if (state.bookings.isEmpty()) {
             item { EmptyText(R.string.finance_empty) }
         } else if (visible.isEmpty()) {
             item { EmptyText(R.string.finance_empty_filtered) }
         } else {
-            items(visible, key = { it.id }) { booking ->
-                BookingRow(booking = booking, state = state, onClick = { onOpen(booking.id) })
-                HorizontalDivider()
+            item { TableHead() }
+            itemsIndexed(visible, key = { _, booking -> booking.id }) { index, booking ->
+                BookingRow(booking = booking, state = state, isLast = index == visible.lastIndex, onClick = { onOpen(booking.id) })
             }
         }
     }
 }
+
+/** Kopf der Buchungstabelle (Mockup `.table th`): Titel „Buchungen“, darunter die Spaltennamen, grauer Grund. */
+@Composable
+private fun TableHead() {
+    val extra = ObelixTheme.extra
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+    ) {
+        Text(
+            text = stringResource(R.string.finance_bookings_title),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp).semantics { heading() },
+        )
+        // Spaltennamen nur zur Orientierung; TalkBack liest jede Zeile als Ganzes.
+        Row(
+            modifier = Modifier.fillMaxWidth().background(extra.tableHeader).padding(horizontal = 12.dp, vertical = 10.dp)
+                .clearAndSetSemantics { },
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HeadCell(stringResource(R.string.finance_col_date), Modifier.width(DATE_COLUMN))
+            HeadCell(stringResource(R.string.finance_col_booking), Modifier.weight(1f))
+            HeadCell(stringResource(R.string.finance_col_amount))
+        }
+    }
+}
+
+@Composable
+private fun HeadCell(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text.uppercase(),
+        fontSize = 12.sp,
+        letterSpacing = 0.5.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+private val DATE_COLUMN = 78.dp
 
 @Composable
 private fun EmptyText(@StringRes messageRes: Int) {
@@ -158,11 +217,12 @@ private fun EmptyText(@StringRes messageRes: Int) {
 }
 
 @Composable
-private fun OverviewCard(summary: FinanceSummary, state: FinanceUiState) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = stringResource(R.string.finance_balance), style = MaterialTheme.typography.labelLarge)
-            Text(text = Money.format(summary.balanceCents), style = MaterialTheme.typography.headlineMedium)
+private fun OverviewCard(summary: FinanceSummary, state: FinanceUiState, modifier: Modifier = Modifier) {
+    DesignCard(modifier = modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Mockup: „Aktueller Kontostand“ gedämpft, Betrag groß und fett.
+            Text(text = stringResource(R.string.finance_balance), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = Money.format(summary.balanceCents), fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Text(text = stringResource(R.string.finance_open_claims), style = MaterialTheme.typography.labelLarge)
             if (summary.openByPayerCents.isEmpty()) {
@@ -239,27 +299,45 @@ private fun Filters(state: FinanceUiState, onChange: (FinanceFilter) -> Unit) {
 }
 
 @Composable
-private fun BookingRow(booking: Booking, state: FinanceUiState, onClick: () -> Unit) {
+private fun BookingRow(booking: Booking, state: FinanceUiState, isLast: Boolean, onClick: () -> Unit) {
     val category = state.categoryName(booking.categoryId) ?: stringResource(R.string.finance_unknown_category)
     val payer = state.userName(booking.paidByUid)
     val isIncome = booking.type == BookingType.INCOME
+    // Gleiche Angaben wie bis Version 32, nur als Tabellenzeile: Datum | Bezeichnung mit Kategorie, Zahler, Status | Betrag.
     val details = buildList {
-        add(formatDay(booking.date))
         add(category)
         if (payer != null) add(payer)
         if (booking.settlement != Settlement.SETTLED) add(stringResource(settlementLabel(booking.settlement)))
     }.joinToString(" · ")
     val amount = (if (isIncome) "+" else "−") + Money.format(booking.amountCents)
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        headlineContent = { Text(booking.description) },
-        supportingContent = { Text(details) },
-        trailingContent = {
+    val date = formatDay(booking.date)
+    val extra = ObelixTheme.extra
+    val shape = if (isLast) RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp) else RoundedCornerShape(0.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text(text = date, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(DATE_COLUMN))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = booking.description, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text(text = details, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(
                 text = amount,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                fontSize = 15.sp,
+                fontWeight = if (isIncome) FontWeight.Bold else FontWeight.Normal,
+                color = if (isIncome) extra.positive else MaterialTheme.colorScheme.onSurface,
             )
-        },
-    )
+        }
+        if (!isLast) Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(extra.line))
+    }
 }

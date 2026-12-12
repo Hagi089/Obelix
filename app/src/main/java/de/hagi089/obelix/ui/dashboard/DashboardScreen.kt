@@ -1,78 +1,119 @@
 package de.hagi089.obelix.ui.dashboard
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.hagi089.obelix.R
+import de.hagi089.obelix.core.money.Money
+import de.hagi089.obelix.data.calendar.CalendarEntry
+import de.hagi089.obelix.data.calendar.PersonColor
+import de.hagi089.obelix.data.planned.Priority
+import de.hagi089.obelix.data.repairs.Repair
 import de.hagi089.obelix.data.technik.live.BluetoothAvailability
 import de.hagi089.obelix.data.technik.live.DashboardPower
 import de.hagi089.obelix.data.technik.live.DeviceLive
 import de.hagi089.obelix.data.technik.live.LiveStatus
 import de.hagi089.obelix.data.technik.live.TechnikLiveState
 import de.hagi089.obelix.data.technik.live.TileSummaries
+import de.hagi089.obelix.ui.calendar.asColor
+import de.hagi089.obelix.ui.calendar.periodText
+import de.hagi089.obelix.ui.components.CardHead
+import de.hagi089.obelix.ui.components.CheckMark
+import de.hagi089.obelix.ui.components.DateBox
+import de.hagi089.obelix.ui.components.DesignCard
+import de.hagi089.obelix.ui.components.HeadChevron
+import de.hagi089.obelix.ui.components.HeadTrailing
+import de.hagi089.obelix.ui.components.HeroWelcome
+import de.hagi089.obelix.ui.components.PrimaryButton
+import de.hagi089.obelix.ui.components.RowLine
+import de.hagi089.obelix.ui.components.SecondaryButton
+import de.hagi089.obelix.ui.finance.formatDay
+import de.hagi089.obelix.ui.planned.priorityLabel
 import de.hagi089.obelix.ui.technik.KindIcon
 import de.hagi089.obelix.ui.technik.levelColors
 import de.hagi089.obelix.ui.technik.levelText
+import de.hagi089.obelix.ui.theme.ObelixIcons
+import de.hagi089.obelix.ui.theme.ObelixTheme
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.hagi089.obelix.R
-import de.hagi089.obelix.core.money.Money
-import de.hagi089.obelix.ui.calendar.entryDetails
+import kotlinx.coroutines.delay
 
 /**
- * Dashboard: Kalender, Finanzen und Zähler aus den echten Daten (Phase 11). Jede Kachel öffnet ihren Bereich.
- * Fehlende Daten werden nie als Null dargestellt: Eine nicht geladene Quelle zeigt „Nicht geladen“.
- * Version 32 (Design A): Datum oben, Strom-Karte mit Live-Werten, Zähler zu zweit nebeneinander.
+ * Start (Dashboard): Kalender, Finanzen, Aufgaben, Stellplätze, Technik und geplante Ausgaben aus den echten Daten
+ * (Phase 11). Jede Karte öffnet ihren Bereich. Fehlende Daten werden nie als Null dargestellt: Eine nicht geladene
+ * Quelle zeigt „Nicht geladen“.
+ *
+ * Version 33 (Mockup des Benutzers): Begrüßung mit Foto, Karten mit Kopf (Symbolfeld, Titel) und Knopf „Alle … →“,
+ * Raster mit 1 Spalte am Handy, 2 ab 600 dp, 3 ab 1100 dp, Hintergrund oben dunkelblau mit Verlauf (360 dp) zu
+ * Hellblau. Neu: Karte „Heute“ (Datum, Uhrzeit), die nächsten 3 Termine, Liste offener Aufgaben.
  */
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel,
     power: DashboardPowerViewModel,
+    userName: String?,
     onOpenCalendar: () -> Unit,
     onOpenTechnik: () -> Unit,
     onOpenFinance: () -> Unit,
     onOpenPlanned: () -> Unit,
     onOpenRepairs: () -> Unit,
+    onOpenRepair: (String) -> Unit,
     onOpenCampsites: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Beim Öffnen und nach der Rückkehr aus einem Bereich oder der App neu vom Server laden.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
-    // Strom-Karte: Scan nur, solange das Dashboard sichtbar ist (und Geräte eingerichtet sind).
+    // Strom: Scan nur, solange das Dashboard sichtbar ist (und Geräte eingerichtet sind).
     val powerState by power.state.collectAsStateWithLifecycle()
     val local by power.config.collectAsStateWithLifecycle()
     val deviceCount = DashboardPowerViewModel.count(local)
@@ -80,70 +121,277 @@ fun DashboardScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_START) { power.onVisible() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { power.onHidden() }
 
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = state.today.format(DATE_FORMAT),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (state.isLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        state.error?.let { error ->
-            Text(
-                text = stringResource(error.messageRes),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
-            )
-            if (!state.isLoading) {
-                Button(onClick = viewModel::refresh, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.action_retry))
+    val gradientEnd = with(LocalDensity.current) { 360.dp.toPx() }
+    val background = Brush.verticalGradient(
+        colors = listOf(ObelixTheme.extra.gradientTop, MaterialTheme.colorScheme.background),
+        startY = 0f,
+        endY = gradientEnd,
+    )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val columns = when {
+            maxWidth < 600.dp -> 1
+            maxWidth < 1100.dp -> 2
+            else -> 3
+        }
+        val sidePadding: Dp = if (maxWidth < 850.dp) 14.dp else 24.dp
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(background)) {
+            HeroWelcome(name = userName)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(start = sidePadding, end = sidePadding, top = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (state.isLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                state.error?.let { error ->
+                    // Auf weißer Karte, damit die Meldung auf dem dunklen Verlauf lesbar bleibt.
+                    DesignCard {
+                        Text(
+                            text = stringResource(error.messageRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                        )
+                        if (!state.isLoading) PrimaryButton(text = stringResource(R.string.action_retry), onClick = viewModel::refresh)
+                    }
                 }
+                val cells = listOf<GridCell>(
+                    GridCell(1) { TodayCard(state.today, it) },
+                    GridCell(1) { CalendarCard(state, onOpenCalendar, it) },
+                    GridCell(1) { FinanceCard(state, onOpenFinance, it) },
+                    GridCell(1) { TasksCard(state, onOpenRepairs, onOpenRepair, it) },
+                    GridCell(1) { CampsitesCard(state, onOpenCampsites, it) },
+                    GridCell(1) { PowerCard(powerState, deviceCount, onOpenTechnik, it) },
+                    GridCell(if (columns == 3) 2 else 1) { PlannedCard(state, onOpenPlanned, it) },
+                )
+                CardGrid(columns = columns, cells = cells, gap = if (columns == 1) 12.dp else 18.dp)
             }
         }
-        CalendarCard(state = state, onClick = onOpenCalendar)
-        PowerCard(state = powerState, deviceCount = deviceCount, onClick = onOpenTechnik)
-        FinanceCard(state = state, onClick = onOpenFinance)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CounterCard(
-                title = stringResource(R.string.repair_summary_open),
-                value = state.openRepairs?.toString(),
-                hasError = state.repairs.error != null,
-                isLoading = state.isLoading,
-                onClick = onOpenRepairs,
-                modifier = Modifier.weight(1f),
-            )
-            CounterCard(
-                title = stringResource(R.string.dashboard_campsites),
-                value = state.campsiteCount?.toString(),
-                hasError = state.campsites.error != null,
-                isLoading = state.isLoading,
-                onClick = onOpenCampsites,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        PlannedCard(state = state, onClick = onOpenPlanned)
     }
 }
 
-private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)
+/** Eine Karte im Raster; [span] = Anzahl Spalten (Mockup `.card.wide` = 2 ab 1100 dp). */
+private class GridCell(val span: Int, val content: @Composable (Modifier) -> Unit)
+
+/** Einfaches Raster: Karten zeilenweise, gleiche Höhe je Zeile (wie CSS-Grid im Mockup). */
+@Composable
+private fun CardGrid(columns: Int, cells: List<GridCell>, gap: Dp) {
+    if (columns == 1) {
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) { cells.forEach { it.content(Modifier.fillMaxWidth()) } }
+        return
+    }
+    val rows = mutableListOf<MutableList<GridCell>>()
+    var used = columns
+    cells.forEach { cell ->
+        val span = cell.span.coerceAtMost(columns)
+        if (used + span > columns) {
+            rows.add(mutableListOf())
+            used = 0
+        }
+        rows.last().add(cell)
+        used += span
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        rows.forEach { row ->
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                row.forEach { cell ->
+                    Box(modifier = Modifier.weight(cell.span.coerceAtMost(columns).toFloat()).fillMaxHeight()) {
+                        cell.content(Modifier.fillMaxSize())
+                    }
+                }
+                val free = columns - row.sumOf { it.span.coerceAtMost(columns) }
+                if (free > 0) Spacer(modifier = Modifier.weight(free.toFloat()))
+            }
+        }
+    }
+}
+
+private val TODAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, d. MMM yyyy", Locale.GERMAN)
+private val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN)
+private val MONTH_SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM", Locale.GERMAN)
+
+/** Karte „Heute“: Datum und Uhrzeit (jede Minute neu). Das Wetter aus dem Mockup entfällt (Entscheidung des Benutzers). */
+@Composable
+private fun TodayCard(today: LocalDate, modifier: Modifier) {
+    var now by remember { mutableStateOf(LocalTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = LocalTime.now()
+            delay(60_000L - (System.currentTimeMillis() % 60_000L))
+        }
+    }
+    DesignCard(modifier = modifier) {
+        CardHead(icon = ObelixIcons.Clock, title = stringResource(R.string.dashboard_today)) { HeadTrailing(today.format(TODAY_FORMAT)) }
+        Text(text = now.format(TIME_FORMAT), fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+        Text(text = stringResource(R.string.dashboard_today_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Karte „Nächste Termine“: laufende Nutzung und die nächsten 3 Termine mit Datumskästchen und Personenfarbe. */
+@Composable
+private fun CalendarCard(state: DashboardState, onClick: () -> Unit, modifier: Modifier) {
+    val current = state.currentEntries
+    val next = state.nextEntries
+    val colors = state.personColors
+    DesignCard(modifier = modifier, onClick = onClick) {
+        CardHead(icon = ObelixIcons.Calendar, title = stringResource(R.string.dashboard_next_entries)) { HeadChevron() }
+        when {
+            current == null || next == null -> Placeholder(hasError = state.calendar.error != null, isLoading = state.isLoading)
+            current.isEmpty() && next.isEmpty() -> Text(
+                text = stringResource(R.string.dashboard_calendar_none),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            else -> {
+                if (current.isNotEmpty()) {
+                    SectionLabel(stringResource(R.string.calendar_current_title))
+                    current.forEach { EventRow(it, colors?.get(it.personUid)) }
+                    if (next.isNotEmpty()) SectionLabel(stringResource(R.string.dashboard_upcoming))
+                }
+                next.forEach { EventRow(it, colors?.get(it.personUid)) }
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f, fill = false))
+        SecondaryButton(
+            text = stringResource(R.string.dashboard_all_entries) + " →",
+            contentDescription = stringResource(R.string.dashboard_all_entries),
+            onClick = onClick,
+        )
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text = text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun EventRow(entry: CalendarEntry, color: PersonColor?) {
+    val start = runCatching { LocalDate.parse(entry.startDate) }.getOrNull()
+    val title = listOfNotNull(entry.personName, entry.destination?.takeIf { it.isNotBlank() }).joinToString(" – ")
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (start != null) DateBox(day = start.dayOfMonth.toString(), month = start.format(MONTH_SHORT))
+        // Farbpunkt wie im Kalender; nur Zusatz, der Name steht immer daneben.
+        if (color != null) Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(color.asColor()))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = periodText(entry.startDate, entry.endDate),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FinanceCard(state: DashboardState, onClick: () -> Unit, modifier: Modifier) {
+    val summary = state.financeSummary
+    val expenses = state.expensesOfYearCents
+    DesignCard(modifier = modifier, onClick = onClick) {
+        CardHead(icon = ObelixIcons.Finance, title = stringResource(R.string.nav_finance)) { HeadChevron() }
+        when {
+            summary == null || expenses == null -> Placeholder(hasError = state.bookings.error != null, isLoading = state.isLoading)
+            // Ohne Buchungen keine „0,00 €“: Das wäre eine Zahl ohne Daten.
+            !state.hasBookings -> Text(text = stringResource(R.string.finance_empty), style = MaterialTheme.typography.bodyLarge)
+            else -> {
+                Text(text = Money.format(summary.balanceCents), fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+                Text(text = stringResource(R.string.finance_balance), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                RowLine(label = stringResource(R.string.dashboard_expenses_year, state.today.year), value = Money.format(expenses))
+                if (summary.openTotalCents > 0) {
+                    RowLine(label = stringResource(R.string.finance_open_claims), value = Money.format(summary.openTotalCents))
+                } else {
+                    RowLine(label = stringResource(R.string.finance_no_open_claims), value = "")
+                }
+            }
+        }
+        Spacer(modifier = Modifier.weight(1f, fill = false))
+        SecondaryButton(
+            text = stringResource(R.string.dashboard_open_finance) + " →",
+            contentDescription = stringResource(R.string.dashboard_open_finance),
+            onClick = onClick,
+        )
+    }
+}
+
+/** Karte „Aufgaben“: Anzahl offen und die ersten 4 offenen Auffälligkeiten; Antippen einer Zeile öffnet das Formular. */
+@Composable
+private fun TasksCard(state: DashboardState, onOpenAll: () -> Unit, onOpen: (String) -> Unit, modifier: Modifier) {
+    val open = state.openRepairs
+    val preview = state.openRepairsPreview
+    DesignCard(modifier = modifier, onClick = onOpenAll) {
+        CardHead(icon = ObelixIcons.Tasks, title = stringResource(R.string.nav_tasks)) {
+            if (open != null) HeadTrailing(stringResource(R.string.dashboard_tasks_open_count, open))
+        }
+        when {
+            open == null || preview == null -> Placeholder(hasError = state.repairs.error != null, isLoading = state.isLoading)
+            preview.isEmpty() -> Text(text = stringResource(R.string.dashboard_tasks_none), style = MaterialTheme.typography.bodyLarge)
+            else -> preview.forEach { repair -> TaskRow(repair, onClick = { onOpen(repair.id) }) }
+        }
+        Spacer(modifier = Modifier.weight(1f, fill = false))
+        SecondaryButton(
+            text = stringResource(R.string.dashboard_all_tasks) + " →",
+            contentDescription = stringResource(R.string.dashboard_all_tasks),
+            onClick = onOpenAll,
+        )
+    }
+}
+
+@Composable
+private fun TaskRow(repair: Repair, onClick: () -> Unit) {
+    val details = buildList {
+        add(formatDay(repair.date))
+        repair.priority?.let { add(stringResource(priorityLabel(it))) }
+    }.joinToString(" · ")
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CheckMark(done = false)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = repair.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = details,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (repair.priority == Priority.HIGH) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (repair.priority == Priority.HIGH) FontWeight.Bold else FontWeight.Normal,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CampsitesCard(state: DashboardState, onClick: () -> Unit, modifier: Modifier) {
+    val count = state.campsiteCount
+    DesignCard(modifier = modifier, onClick = onClick) {
+        CardHead(icon = ObelixIcons.Campsites, title = stringResource(R.string.nav_campsites)) { HeadChevron() }
+        if (count == null) {
+            Placeholder(hasError = state.campsites.error != null, isLoading = state.isLoading)
+        } else {
+            Text(text = count.toString(), fontSize = 31.sp, fontWeight = FontWeight.ExtraBold)
+            Text(text = stringResource(R.string.dashboard_campsites), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(modifier = Modifier.weight(1f, fill = false))
+        SecondaryButton(
+            text = stringResource(R.string.dashboard_all_campsites) + " →",
+            contentDescription = stringResource(R.string.dashboard_all_campsites),
+            onClick = onClick,
+        )
+    }
+}
 
 /**
- * Strom-Karte (Version 32): bis zu drei Hauptwerte (Akkus, dann Solar …) mit den Geräte-Symbolen aus Entwurf A.
+ * Technik (Strom, Version 32): bis zu drei Hauptwerte (Akkus, dann Solar …) mit den Geräte-Symbolen.
  * Tippen öffnet „Technik“, wo Berechtigungen und alle Werte stehen.
  */
 @Composable
-private fun PowerCard(state: TechnikLiveState, deviceCount: Int, onClick: () -> Unit) {
+private fun PowerCard(state: TechnikLiveState, deviceCount: Int, onClick: () -> Unit, modifier: Modifier) {
     val picked = DashboardPower.pick(state.devices)
     val alarm = picked.any { it.status == LiveStatus.LIVE && it.readout?.alarm?.isNotBlank() == true }
-    DashboardCard(
-        title = stringResource(R.string.dashboard_power_title),
-        onClick = onClick,
-        border = if (alarm) BorderStroke(2.dp, levelColors().bad) else null,
-        trailing = { if (deviceCount > 0) PowerStatus(state) },
-    ) {
+    DesignCard(modifier = modifier, onClick = onClick, border = if (alarm) BorderStroke(2.dp, levelColors().bad) else null) {
+        CardHead(icon = ObelixIcons.Technik, title = stringResource(R.string.nav_technik)) { if (deviceCount > 0) PowerStatus(state) }
         when {
             deviceCount == 0 -> Text(text = stringResource(R.string.dashboard_power_none), style = MaterialTheme.typography.bodyLarge)
             picked.isEmpty() -> Text(text = stringResource(R.string.dashboard_loading), style = MaterialTheme.typography.bodyLarge)
@@ -152,6 +400,12 @@ private fun PowerCard(state: TechnikLiveState, deviceCount: Int, onClick: () -> 
                 repeat(DashboardPower.MAX_VALUES - picked.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
+        Spacer(modifier = Modifier.weight(1f, fill = false))
+        SecondaryButton(
+            text = stringResource(R.string.dashboard_open_technik) + " →",
+            contentDescription = stringResource(R.string.dashboard_open_technik),
+            onClick = onClick,
+        )
     }
 }
 
@@ -196,122 +450,29 @@ private fun PowerValue(device: DeviceLive, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CalendarCard(state: DashboardState, onClick: () -> Unit) {
-    val current = state.currentEntries
-    val next = state.nextEntry
-    DashboardCard(title = stringResource(R.string.nav_calendar), onClick = onClick) {
-        when {
-            current == null -> Placeholder(hasError = state.calendar.error != null, isLoading = state.isLoading)
-            current.isEmpty() && next == null -> Text(
-                text = stringResource(R.string.dashboard_calendar_none),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            else -> {
-                current.forEach { entry ->
-                    Text(text = stringResource(R.string.calendar_current_title), style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        text = stringResource(R.string.calendar_row_person_period, entry.personName, entryDetails(entry)),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-                if (next != null) {
-                    Text(text = stringResource(R.string.dashboard_next_entry), style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        text = stringResource(R.string.calendar_row_person_period, next.personName, entryDetails(next)),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FinanceCard(state: DashboardState, onClick: () -> Unit) {
-    val summary = state.financeSummary
-    val expenses = state.expensesOfYearCents
-    DashboardCard(title = stringResource(R.string.nav_finance), onClick = onClick) {
-        when {
-            summary == null || expenses == null -> Placeholder(hasError = state.bookings.error != null, isLoading = state.isLoading)
-            // Ohne Buchungen keine „0,00 €“: Das wäre eine Zahl ohne Daten.
-            !state.hasBookings -> Text(text = stringResource(R.string.finance_empty), style = MaterialTheme.typography.bodyLarge)
-            else -> {
-                Text(text = stringResource(R.string.finance_balance), style = MaterialTheme.typography.labelLarge)
-                Text(text = Money.format(summary.balanceCents), style = MaterialTheme.typography.headlineMedium)
-                Line(label = stringResource(R.string.dashboard_expenses_year, state.today.year), value = Money.format(expenses))
-                if (summary.openTotalCents > 0) {
-                    Line(label = stringResource(R.string.finance_open_claims), value = Money.format(summary.openTotalCents))
-                } else {
-                    Text(text = stringResource(R.string.finance_no_open_claims), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlannedCard(state: DashboardState, onClick: () -> Unit) {
+private fun PlannedCard(state: DashboardState, onClick: () -> Unit, modifier: Modifier) {
     val summary = state.plannedSummary
-    DashboardCard(title = stringResource(R.string.planned_title), onClick = onClick) {
+    DesignCard(modifier = modifier, onClick = onClick) {
+        CardHead(icon = ObelixIcons.Cart, title = stringResource(R.string.planned_title)) { HeadChevron() }
         if (summary == null) {
             Placeholder(hasError = state.planned.error != null, isLoading = state.isLoading)
         } else {
-            Line(label = stringResource(R.string.planned_summary_open_count), value = summary.openCount.toString(), emphasized = true)
+            RowLine(label = stringResource(R.string.planned_summary_open_count), value = summary.openCount.toString())
             if (summary.openCount > 0) {
-                Line(label = stringResource(R.string.planned_summary_estimated), value = Money.format(summary.openEstimatedCents))
+                RowLine(label = stringResource(R.string.planned_summary_estimated), value = Money.format(summary.openEstimatedCents))
             }
-            Text(text = stringResource(R.string.planned_summary_hint), style = MaterialTheme.typography.bodySmall)
+            Text(
+                text = stringResource(R.string.planned_summary_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-    }
-}
-
-@Composable
-private fun CounterCard(
-    title: String,
-    value: String?,
-    hasError: Boolean,
-    isLoading: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    DashboardCard(title = title, onClick = onClick, modifier = modifier) {
-        if (value == null) {
-            Placeholder(hasError = hasError, isLoading = isLoading)
-        } else {
-            Text(text = value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun DashboardCard(
-    title: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    border: BorderStroke? = null,
-    trailing: (@Composable () -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    // Design A: weiße (dunkel: #171a20) Karte mit 18 dp Ecken, Titel klein und gedämpft.
-    Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        border = border,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                trailing?.invoke()
-            }
-            content()
-        }
+        Spacer(modifier = Modifier.weight(1f, fill = false))
+        SecondaryButton(
+            text = stringResource(R.string.dashboard_open_planned) + " →",
+            contentDescription = stringResource(R.string.dashboard_open_planned),
+            onClick = onClick,
+        )
     }
 }
 
@@ -320,19 +481,4 @@ private fun Placeholder(hasError: Boolean, isLoading: Boolean) {
     // Fehler hat Vorrang: Nach einem gescheiterten Laden steht „Nicht geladen“, nie eine Zahl.
     val textRes = if (hasError || !isLoading) R.string.dashboard_not_loaded else R.string.dashboard_loading
     Text(text = stringResource(textRes), style = MaterialTheme.typography.bodyLarge)
-}
-
-@Composable
-private fun Line(label: String, value: String, emphasized: Boolean = false) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-        Text(
-            text = label,
-            style = if (emphasized) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = value,
-            style = if (emphasized) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-        )
-    }
 }

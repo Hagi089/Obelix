@@ -5,6 +5,7 @@ import de.hagi089.obelix.core.error.AppException
 import de.hagi089.obelix.data.calendar.CalendarEntry
 import de.hagi089.obelix.data.calendar.CalendarInput
 import de.hagi089.obelix.data.calendar.CalendarRepository
+import de.hagi089.obelix.data.calendar.PersonColors
 import de.hagi089.obelix.data.campsites.Campsite
 import de.hagi089.obelix.data.campsites.CampsiteInput
 import de.hagi089.obelix.data.campsites.CampsiteRepository
@@ -26,6 +27,9 @@ import de.hagi089.obelix.data.repairs.Repair
 import de.hagi089.obelix.data.repairs.RepairInput
 import de.hagi089.obelix.data.repairs.RepairRepository
 import de.hagi089.obelix.data.repairs.RepairStatus
+import de.hagi089.obelix.data.user.Role
+import de.hagi089.obelix.data.user.UserProfile
+import de.hagi089.obelix.data.user.UserRepository
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -308,5 +312,67 @@ class DashboardViewModelTest {
         assertEquals(1, f.finance.loads)
         vm.refresh()
         assertEquals(2, f.finance.loads)
+    }
+
+    // ---- A-77 (Version 33): Benutzerliste für Personenfarben, Vorschau „Nächste Termine“ und „Aufgaben“ ----
+
+    private class FakeUsers(val result: Result<List<UserProfile>>) : UserRepository {
+        override suspend fun loadProfile(uid: String) = Result.success<UserProfile?>(null)
+        override suspend fun register(uid: String, displayName: String, accessCode: String) = Result.success(Unit)
+        override suspend fun loadUsers() = result
+        override suspend fun setRole(uid: String, role: Role) = Result.success(Unit)
+        override suspend fun removeUser(uid: String) = Result.success(Unit)
+        override suspend fun loadAccessCode() = Result.success<String?>(null)
+        override suspend fun renewAccessCode(adminUid: String) = Result.success("")
+    }
+
+    private fun viewModelWithUsers(f: Fakes, users: FakeUsers) = DashboardViewModel(
+        finance = f.finance,
+        calendar = f.calendar,
+        repairs = f.repairs,
+        planned = f.planned,
+        campsites = f.campsites,
+        clock = { today },
+        users = users,
+        scopeOverride = CoroutineScope(Dispatchers.Unconfined),
+    )
+
+    @Test
+    fun personColors_matchCalendarAssignment_whenUsersLoad() {
+        val people = listOf(UserProfile("u2", "Zwei", Role.MEMBER), UserProfile("u1", "Eins", Role.ADMIN))
+        val f = Fakes(calendar = FakeCalendar(Result.success(listOf(entry("a", "2026-12-01", "2026-12-03")))))
+        val vm = viewModelWithUsers(f, FakeUsers(Result.success(people)))
+        vm.refresh()
+        val colors = vm.state.value.personColors
+        assertEquals(PersonColors.assign(listOf("u2", "u1"), listOf("u1")), colors)
+    }
+
+    @Test
+    fun usersFailing_noColors_andNoDashboardError() {
+        val f = Fakes(calendar = FakeCalendar(Result.success(listOf(entry("a", "2026-12-01", "2026-12-03")))))
+        val vm = viewModelWithUsers(f, FakeUsers(failure()))
+        vm.refresh()
+        val s = vm.state.value
+        assertNull(s.personColors)
+        assertNull(s.error)
+        assertEquals(1, s.nextEntries?.size ?: -1)
+    }
+
+    @Test
+    fun withoutUserRepository_behavesAsBefore() {
+        val vm = viewModel(Fakes())
+        vm.refresh()
+        assertNull(vm.state.value.users)
+        assertNull(vm.state.value.personColors)
+    }
+
+    @Test
+    fun openRepairsPreview_onlyOpen_andNullUntilLoaded() {
+        val f = Fakes(repairs = FakeRepairs(Result.success(listOf(repair("1", RepairStatus.OPEN), repair("2", RepairStatus.DONE)))))
+        val vm = viewModel(f)
+        assertNull(vm.state.value.openRepairsPreview)
+        vm.refresh()
+        assertEquals(listOf("1"), vm.state.value.openRepairsPreview?.map { it.id })
+        assertEquals(1, vm.state.value.openRepairs)
     }
 }

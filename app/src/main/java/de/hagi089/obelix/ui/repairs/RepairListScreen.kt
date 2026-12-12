@@ -20,7 +20,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -43,6 +42,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hagi089.obelix.R
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.text.style.TextDecoration
+import de.hagi089.obelix.ui.components.CheckMark
+import de.hagi089.obelix.ui.components.Pill
+import de.hagi089.obelix.ui.components.Tile
+import de.hagi089.obelix.ui.components.PageScaffold
 import de.hagi089.obelix.data.planned.Priority
 import de.hagi089.obelix.data.repairs.Repair
 import de.hagi089.obelix.data.repairs.RepairFilter
@@ -62,7 +67,16 @@ fun RepairListScreen(
     // Beim Öffnen und nach der Rückkehr aus dem Formular neu vom Server laden.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    // Version 33 (Mockup): Seitenkopf mit Titel und Knopf „＋ …“ statt des runden Knopfs unten rechts.
+    PageScaffold(
+        title = stringResource(R.string.nav_tasks),
+        subtitle = stringResource(R.string.page_tasks_subtitle),
+        actionLabel = stringResource(R.string.page_tasks_action),
+        actionDescription = stringResource(R.string.repair_add),
+        showAction = state.hasLoaded,
+        onAction = onAdd,
+        modifier = modifier,
+    ) {
         when {
             !state.hasLoaded && state.error != null -> Column(
                 modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -81,11 +95,6 @@ fun RepairListScreen(
             !state.hasLoaded -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             else -> RepairContent(state = state, viewModel = viewModel, onOpen = onOpen)
         }
-        if (state.hasLoaded) {
-            FloatingActionButton(onClick = onAdd, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
-                Icon(imageVector = Icons.Filled.Add, contentDescription = stringResource(R.string.repair_add))
-            }
-        }
     }
 }
 
@@ -94,7 +103,7 @@ private fun RepairContent(state: RepairListState, viewModel: RepairListViewModel
     val visible = remember(state.repairs, state.filter) { state.visible }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (state.isLoading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
@@ -145,7 +154,6 @@ private fun RepairContent(state: RepairListState, viewModel: RepairListViewModel
         } else {
             items(visible, key = { it.id }) { repair ->
                 RepairRow(repair = repair, state = state, onClick = { onOpen(repair.id) })
-                HorizontalDivider()
             }
         }
     }
@@ -153,7 +161,10 @@ private fun RepairContent(state: RepairListState, viewModel: RepairListViewModel
 
 @Composable
 private fun OpenCountCard(openCount: Int) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -168,28 +179,47 @@ private fun OpenCountCard(openCount: Int) {
 @Composable
 private fun RepairRow(repair: Repair, state: RepairListState, onClick: () -> Unit) {
     val creator = state.userName(repair.createdBy)
+    val done = repair.status == RepairStatus.DONE
+    // Gleiche Angaben wie bis Version 32; Version 33 (Mockup): Häkchenfeld vorn (nur Anzeige), Status als Etikett.
     val details = buildList {
         add(formatDay(repair.date))
         if (creator != null) add(stringResource(R.string.repair_created_by, creator))
-        if (repair.status == RepairStatus.DONE) add(stringResource(R.string.repair_row_done))
     }.joinToString(" · ")
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        headlineContent = { Text(repair.title) },
-        supportingContent = { Text(details) },
-        trailingContent = repair.priority?.let { priority ->
-            {
+    Tile(onClick = onClick) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CheckMark(done = done)
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(priorityLabel(priority)),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (priority == Priority.HIGH) FontWeight.Bold else FontWeight.Normal,
-                    color = if (priority == Priority.HIGH && repair.status == RepairStatus.OPEN) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    text = repair.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    textDecoration = if (done) TextDecoration.LineThrough else null,
+                    color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 )
+                Text(text = details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        },
-    )
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Pill(
+                    text = stringResource(if (done) R.string.repair_row_done else R.string.repair_filter_open),
+                    positive = done,
+                )
+                repair.priority?.let { priority ->
+                    Text(
+                        text = stringResource(priorityLabel(priority)),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (priority == Priority.HIGH) FontWeight.Bold else FontWeight.Normal,
+                        color = if (priority == Priority.HIGH && !done) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                }
+            }
+        }
+    }
 }

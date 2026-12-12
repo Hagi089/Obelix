@@ -37,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hagi089.obelix.R
+import de.hagi089.obelix.ui.components.PageHeader
 import de.hagi089.obelix.data.power.Level
 import de.hagi089.obelix.data.technik.live.DeviceLive
 import de.hagi089.obelix.data.technik.live.LiveStatus
@@ -66,27 +67,30 @@ fun TechnikScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 0.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Version 33 (Mockup): Seitenkopf mit „＋ Gerät verbinden“ (nur ADMIN, wie bisher das „+“); Zählzeile darunter.
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = stringResource(
-                        R.string.live_count,
-                        state.devices.size,
-                        stringResource(if (state.scanning) R.string.live_scanning else R.string.live_not_scanning),
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                if (isAdmin) {
-                    FilledIconButton(onClick = onAdd, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.nearby_title))
-                    }
-                }
-            }
+            PageHeader(
+                title = stringResource(R.string.nav_technik),
+                subtitle = stringResource(R.string.page_technik_subtitle),
+                actionLabel = if (isAdmin) stringResource(R.string.page_technik_action) else null,
+                actionDescription = stringResource(R.string.nearby_title),
+                onAction = if (isAdmin) onAdd else null,
+                horizontalPadding = 0.dp,
+            )
+        }
+        item {
+            Text(
+                text = stringResource(
+                    R.string.live_count,
+                    state.devices.size,
+                    stringResource(if (state.scanning) R.string.live_scanning else R.string.live_not_scanning),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         item { BluetoothGate(state, onChanged = viewModel::refresh) }
         if (state.devices.isEmpty()) {

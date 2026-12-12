@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.hagi089.obelix.R
+import de.hagi089.obelix.ui.components.PageHeader
 import de.hagi089.obelix.ui.theme.ObelixIcons
 
 /** Ein Eintrag der Liste „Mehr“. */
@@ -45,9 +46,11 @@ enum class MoreItem(val icon: () -> ImageVector, @param:StringRes val titleRes: 
 @Composable
 fun MoreScreen(onOpen: (MoreItem) -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Version 33 (Mockup): Seitenkopf wie in den anderen Bereichen.
+        PageHeader(title = stringResource(R.string.nav_more), subtitle = stringResource(R.string.page_more_subtitle), horizontalPadding = 0.dp)
         MoreItem.entries.forEach { item -> MoreRow(item, onClick = { onOpen(item) }) }
     }
 }
@@ -66,7 +69,7 @@ private fun MoreRow(item: MoreItem, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(item.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))

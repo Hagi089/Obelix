@@ -6,6 +6,8 @@ import de.hagi089.obelix.core.error.AppError
 import de.hagi089.obelix.core.error.AppException
 import de.hagi089.obelix.data.calendar.CalendarEntry
 import de.hagi089.obelix.data.calendar.CalendarRepository
+import de.hagi089.obelix.data.calendar.PersonColor
+import de.hagi089.obelix.data.calendar.PersonColors
 import de.hagi089.obelix.data.campsites.Campsite
 import de.hagi089.obelix.data.campsites.CampsiteRepository
 import de.hagi089.obelix.data.dashboard.DashboardLogic
@@ -20,6 +22,8 @@ import de.hagi089.obelix.data.planned.PlannedSummary
 import de.hagi089.obelix.data.repairs.Repair
 import de.hagi089.obelix.data.repairs.RepairLogic
 import de.hagi089.obelix.data.repairs.RepairRepository
+import de.hagi089.obelix.data.user.UserProfile
+import de.hagi089.obelix.data.user.UserRepository
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -51,6 +55,11 @@ data class DashboardState(
     val repairs: Source<List<Repair>> = Source(),
     val planned: Source<List<PlannedExpense>> = Source(),
     val campsites: Source<List<Campsite>> = Source(),
+    /**
+     * Version 33: Benutzerliste nur für die Personenfarben der Karte „Nächste Termine“ (gleiche Zuordnung wie im
+     * Kalender). Fehlt sie, bleiben die Farbpunkte weg; sie zählt deshalb nicht zu [error].
+     */
+    val users: List<UserProfile>? = null,
 ) {
     /** Erster Fehler des letzten Ladens; null, wenn alle Quellen zuletzt erfolgreich waren. */
     val error: AppError? get() =
@@ -64,9 +73,18 @@ data class DashboardState(
     // Kalender
     val currentEntries: List<CalendarEntry>? get() = calendar.value?.let { DashboardLogic.currentEntries(it, today) }
     val nextEntry: CalendarEntry? get() = calendar.value?.let { DashboardLogic.nextEntry(it, today) }
+    val nextEntries: List<CalendarEntry>? get() = calendar.value?.let { DashboardLogic.nextEntries(it, today) }
+
+    /** Personenfarben wie im Kalender; null ohne Benutzerliste (dann ohne Farbpunkt, nie eine falsche Farbe). */
+    val personColors: Map<String, PersonColor>? get() {
+        val people = users ?: return null
+        val entries = calendar.value ?: return null
+        return PersonColors.assign(people.map { it.uid }, entries.map { it.personUid })
+    }
 
     // Zähler
     val openRepairs: Int? get() = repairs.value?.let(RepairLogic::openCount)
+    val openRepairsPreview: List<Repair>? get() = repairs.value?.let { DashboardLogic.openRepairsPreview(it) }
     val plannedSummary: PlannedSummary? get() = planned.value?.let(PlannedCalculator::summarize)
     val campsiteCount: Int? get() = campsites.value?.size
 }
@@ -83,6 +101,8 @@ class DashboardViewModel(
     private val planned: PlannedExpenseRepository,
     private val campsites: CampsiteRepository,
     private val clock: () -> LocalDate = { LocalDate.now() },
+    /** Version 33: nur für die Personenfarben (optional, damit bestehende Tests unverändert bleiben). */
+    private val users: UserRepository? = null,
     /** Nur für Tests: ein eigener Bereich statt [viewModelScope] (der braucht auf der JVM den Android-Hauptthread). */
     scopeOverride: CoroutineScope? = null,
 ) : ViewModel() {
@@ -105,11 +125,13 @@ class DashboardViewModel(
                 val r = async { repairs.loadAll() }
                 val p = async { planned.loadAll() }
                 val s = async { campsites.loadAll() }
+                val u = async { users?.loadUsers() }
                 val bookings = b.await()
                 val entries = c.await()
                 val repairList = r.await()
                 val plans = p.await()
                 val sites = s.await()
+                val people = u.await()?.getOrNull()
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -118,6 +140,8 @@ class DashboardViewModel(
                         repairs = it.repairs.after(repairList),
                         planned = it.planned.after(plans),
                         campsites = it.campsites.after(sites),
+                        // Ohne Benutzerliste bleibt die zuletzt geladene stehen (wie im Kalender).
+                        users = people ?: it.users,
                     )
                 }
             }

@@ -36,9 +36,14 @@ object ObelixIcons {
         const val CAMPSITES = "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4"
         const val CHEVRON = "M9 5l7 7-7 7"
 
+        /** Version 33 (Mockup): Uhr für die Karte „Heute“, Zelt als Markenzeichen im Kopf, Wagen für geplante Ausgaben. */
+        const val CLOCK = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2"
+        const val TENT = "M2 20h20M4 20L12 5l8 15M12 5V3M10 20l2-5 2 5"
+        const val CART = "M3 4h2l2.4 11h10.2L20 8H6.2M9 20h.01M17 20h.01"
+
         val ALL = listOf(
             BATTERY, SOLAR, CHARGER, SOCKET, DEVICE, TECHNIK, START, CALENDAR, FINANCE, MORE, SETTINGS, DOCUMENTS, TASKS,
-            CAMPSITES, CHEVRON,
+            CAMPSITES, CHEVRON, CLOCK, TENT, CART,
         )
     }
 
@@ -57,6 +62,9 @@ object ObelixIcons {
     val Tasks: ImageVector by lazy { stroke("Tasks", Paths.TASKS) }
     val Campsites: ImageVector by lazy { stroke("Campsites", Paths.CAMPSITES) }
     val Chevron: ImageVector by lazy { stroke("Chevron", Paths.CHEVRON, autoMirror = true) }
+    val Clock: ImageVector by lazy { stroke("Clock", Paths.CLOCK) }
+    val Tent: ImageVector by lazy { stroke("Tent", Paths.TENT) }
+    val Cart: ImageVector by lazy { stroke("Cart", Paths.CART) }
 
     /** Baut ein Strichsymbol 24×24 aus einem SVG-Pfad. */
     fun stroke(name: String, pathData: String, autoMirror: Boolean = false): ImageVector =
