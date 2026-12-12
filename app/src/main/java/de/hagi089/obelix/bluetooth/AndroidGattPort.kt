@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
 import de.hagi089.obelix.data.technik.DeviceKind
@@ -124,7 +125,7 @@ class AndroidGattPort(context: Context, private val events: GattEvents) : GattPo
             }
             val started = runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    gatt.writeDescriptor(cccd, value) == BluetoothGatt.GATT_SUCCESS
+                    gatt.writeDescriptor(cccd, value) == BluetoothStatusCodes.SUCCESS
                 } else {
                     writeDescriptorLegacy(gatt, cccd, value)
                 }
