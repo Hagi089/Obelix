@@ -113,7 +113,7 @@ class TechnikEngine(
         val result = VictronInstantReadout.read(packet, device.key, state.smoothing, nowMs)
         state.result = result
         if (result is VictronInstantReadout.Result.Ok) {
-            state.readout = result.readout
+            state.readout = UsableAh.apply(result.readout)
             state.lastDataMs = nowMs
         }
         return true
@@ -160,7 +160,6 @@ class TechnikEngine(
                     rssi = sighting?.rssi,
                     address = link.address,
                     cells = link.cells,
-                    diagnostics = link.semDiagnostics?.text(port.mtu(d.id)),
                 )
             }
         }

@@ -568,7 +568,6 @@
     <string name="live_no_data">noch keine Messdaten</string>
     <string name="live_rssi">%1$d dBm</string>
     <string name="live_address">MAC-Adresse: %1$s</string>
-    <string name="live_diagnostics">Diagnose Stecker\n%1$s</string>
     <string name="live_info">Hinweis: %1$s</string>
     <string name="live_cells">Zellen</string>
     <string name="live_cell">Zelle %1$d</string>
@@ -576,7 +575,7 @@
     <string name="live_cells_low">zu niedrig</string>
     <string name="live_cell_delta">Zell-Delta</string>
     <string name="live_values">Alle Werte</string>
-    <string name="live_rules_battery" formatted="false">„Rest nutzbar“ = 50 % minus verbrauchte Prozent (AGM). Bis 30 % gelb, bis 15 % rot. Restlaufzeit aus dem über etwa eine Minute geglätteten Entladestrom.</string>
+    <string name="live_rules_battery" formatted="false">„Rest nutzbar“ = Hälfte von „Rest von 200 Ah“ (AGM, etwa 50 % nutzbar). Gelb ab einem Ladezustand von 80 %, rot ab 65 %. Restlaufzeit aus dem über etwa eine Minute geglätteten Entladestrom.</string>
     <string name="live_rules_lithium" formatted="false">Ladezustand bis 30 % gelb, bis 15 % rot. Zell-Wächter: unter Last unter 3,0 V rot, in Ruhe (mindestens 5 min unter 0,5 A) unter 3,2 V rot.</string>
     <string name="live_rules_solar">„Ertrag heute“ kommt vom Regler und setzt sich nachts zurück.</string>
     <string name="live_rules_socket">„Gesamt“ ist die Summe des 12-Monats-Verlaufs des Steckers, mindestens aber „Heute“. Die App liest nur und schaltet nie.</string>

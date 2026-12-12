@@ -95,8 +95,6 @@ data class DeviceLive(
     val expectedKeyByte: Int? = null,
     /** Victron, [LiveStatus.UNSUPPORTED]: gemeldeter Typ. */
     val unsupportedType: Int? = null,
-    /** Stecker: Diagnose-Text für die Detailansicht (Version 38); sonst null. */
-    val diagnostics: String? = null,
 )
 
 /** Ein Gerät aus „Gerät hinzufügen – Suche in der Nähe“. */
