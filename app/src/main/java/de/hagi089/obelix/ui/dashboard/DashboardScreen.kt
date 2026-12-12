@@ -30,6 +30,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -223,19 +227,39 @@ private val MONTH_SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM", 
 /**
  * Karte „Letzte Änderungen“ (Version 35, Wunsch des Benutzers; ersetzt die Uhrzeit der Karte „Heute“): die letzten
  * 5 angelegten oder geänderten Einträge aus Kalender, Finanzen, geplanten Ausgaben, Aufgaben, Stellplätzen und
- * Dokumenten, von allen Benutzern. Antippen einer Zeile öffnet genau diesen Eintrag.
+ * Dokumenten, von allen Benutzern. Antippen einer Zeile öffnet genau diesen Eintrag. Seit Version 36 standardmäßig
+ * zugeklappt (nur Kopf mit Datum und Pfeil), Antippen der Überschrift klappt sie auf bzw. zu.
  */
 @Composable
 private fun RecentCard(state: DashboardState, onOpen: (RecentChange) -> Unit, modifier: Modifier) {
     val changes = state.recentChanges
+    // Version 36: beim Öffnen von Start zugeklappt; Tipp auf die Überschrift klappt auf und wieder zu.
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val stateText = stringResource(if (expanded) R.string.dashboard_recent_state_open else R.string.dashboard_recent_state_closed)
+    val actionText = stringResource(if (expanded) R.string.dashboard_recent_action_close else R.string.dashboard_recent_action_open)
     DesignCard(modifier = modifier) {
-        CardHead(icon = ObelixIcons.Clock, title = stringResource(R.string.dashboard_recent_title)) {
+        CardHead(
+            icon = ObelixIcons.Clock,
+            title = stringResource(R.string.dashboard_recent_title),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clickable(onClickLabel = actionText, role = Role.Button) { expanded = !expanded }
+                .semantics { stateDescription = stateText },
+        ) {
             HeadTrailing(state.today.format(TODAY_FORMAT))
+            Icon(
+                ObelixIcons.Chevron,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp).rotate(if (expanded) 90f else 0f),
+            )
         }
-        when {
-            changes == null -> Placeholder(hasError = state.recent.error != null, isLoading = state.isLoading)
-            changes.isEmpty() -> Text(text = stringResource(R.string.dashboard_recent_none), style = MaterialTheme.typography.bodyLarge)
-            else -> changes.forEach { change -> RecentRow(change, state, onClick = { onOpen(change) }) }
+        if (expanded) {
+            when {
+                changes == null -> Placeholder(hasError = state.recent.error != null, isLoading = state.isLoading)
+                changes.isEmpty() -> Text(text = stringResource(R.string.dashboard_recent_none), style = MaterialTheme.typography.bodyLarge)
+                else -> changes.forEach { change -> RecentRow(change, state, onClick = { onOpen(change) }) }
+            }
         }
     }
 }

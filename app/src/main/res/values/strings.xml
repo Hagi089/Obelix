@@ -618,6 +618,10 @@
     <string name="hero_greeting_plain">Hallo 👋</string>
     <string name="hero_subtitle">Alles rund um Reisen, Finanzen, Technik und Organisation.</string>
     <string name="dashboard_recent_title">Letzte Änderungen</string>
+    <string name="dashboard_recent_state_open">ausgeklappt</string>
+    <string name="dashboard_recent_state_closed">eingeklappt</string>
+    <string name="dashboard_recent_action_open">Letzte Änderungen aufklappen</string>
+    <string name="dashboard_recent_action_close">Letzte Änderungen zuklappen</string>
     <string name="dashboard_recent_none">Noch keine Änderungen.</string>
     <string name="dashboard_recent_someone">Jemand</string>
     <string name="dashboard_recent_created">eingetragen</string>
